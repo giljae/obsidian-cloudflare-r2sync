@@ -91,3 +91,13 @@ describe("R2Client — retry", () => {
     expect(calls).toBe(1);
   });
 });
+
+describe("R2Client — error detail", () => {
+  it("includes the R2 error message in the thrown error", async () => {
+    const { request } = recorder(() => ({
+      status: 400,
+      body: "<Error><Code>InvalidArgument</Code><Message>Invalid Argument: bad key format</Message></Error>",
+    }));
+    await expect(new R2Client(config, request).listAll()).rejects.toThrow(/bad key format/);
+  });
+});

@@ -174,8 +174,13 @@ export class R2Client {
 
   private ensureOk(res: HttpResponse): void {
     if (res.status >= 200 && res.status < 300) return;
-    const code = match(new TextDecoder().decode(res.arrayBuffer), /<Code>([^<]+)<\/Code>/);
-    throw new R2Error(`S3 ${res.status}${code ? ` ${code}` : ""}`, res.status, code);
+    const body = new TextDecoder().decode(res.arrayBuffer);
+    const code = match(body, /<Code>([^<]+)<\/Code>/);
+    const detail = match(body, /<Message>([\s\S]*?)<\/Message>/);
+    const parts = [`S3 ${res.status}`];
+    if (code) parts.push(code);
+    if (detail) parts.push(detail);
+    throw new R2Error(parts.join(" "), res.status, code);
   }
 
   async list(opts: ListOptions = {}): Promise<ListResult> {
