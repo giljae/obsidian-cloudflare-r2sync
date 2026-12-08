@@ -65,3 +65,30 @@ export class PluginSettingTab {
 export class Notice {
   constructor(public message?: string) {}
 }
+
+export class TFile {}
+export class TFolder {}
+export class FileSystemAdapter {
+  constructor(private base = "") {}
+  getBasePath(): string {
+    return this.base;
+  }
+}
+export class Plugin {
+  app: unknown = {};
+  manifest: unknown = {};
+  addStatusBarItem(): FakeElement {
+    return new FakeElement();
+  }
+  addRibbonIcon(): FakeElement {
+    return new FakeElement();
+  }
+  addSettingTab(): void {}
+  addCommand(): void {}
+  registerEvent(): void {}
+  registerDomEvent(): void {}
+  async loadData(): Promise<unknown> {
+    return null;
+  }
+  async saveData(): Promise<void> {}
+}
