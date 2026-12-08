@@ -270,10 +270,12 @@ const RETRY_ATTEMPTS = 4; // base 500ms, exponential, jitter; on network/429/5xx
 - Whether the status modal is a Modal or a settings-page section (Modal chosen).
 - Precise preview "bytes" formatting (human-readable KB/MB).
 
-## 13. One question for the human
+## 13. Resolved with the human (2026-12-08)
 
-- **Screenshots.** The implementer cannot capture real Obsidian UI. The plan
-  ships SVG mockups and empty `docs/screenshots/*.png` slots. Is that
-  acceptable, or would you rather capture real screenshots yourself (on desktop
-  and mobile) after the 0.2.0 build, and should the README hold the image slots
-  until then?
+- **Screenshots:** ship hand-authored SVG mockups now, plus empty
+  `docs/screenshots/*.png` slots the author fills later (option 1). Real
+  Obsidian screenshots require installing the built plugin, which the author will
+  do anyway when testing before store submission; they are not a blocker for the
+  README.
+
+No open questions remain.
