@@ -91,7 +91,7 @@ export default class CloudflareR2SyncPlugin extends Plugin {
     this.statusBar = new StatusBarItem(this);
     this.statusBar.onClick(() => void this.triggerManualSync());
 
-    this.ribbonEl = this.addRibbonIcon("refresh-cw", "Cloudflare R2 Sync: sync now", () =>
+    this.ribbonEl = this.addRibbonIcon("cloud", "Cloudflare R2 Sync: sync now", () =>
       void this.triggerManualSync()
     );
     this.ribbonEl.addClass("cloudflare-r2-sync-ribbon");
