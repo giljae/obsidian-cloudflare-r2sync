@@ -55,3 +55,39 @@ describe("R2Client — xml entities", () => {
     expect(out[0].key).toBe("vault/a&b.md");
   });
 });
+
+describe("R2Client — retry", () => {
+  it("retries a transient network error then succeeds", async () => {
+    let calls = 0;
+    const request: RequestFn = async () => {
+      calls += 1;
+      if (calls < 3) throw new Error("network down");
+      return { status: 200, headers: {}, arrayBuffer: new ArrayBuffer(0) };
+    };
+    const client = new R2Client(config, request, { retryAttempts: 4, retryBaseMs: 0, sleep: async () => {} });
+    await expect(client.head("a.md")).resolves.toBeTruthy();
+    expect(calls).toBe(3);
+  });
+
+  it("gives up after the configured attempts", async () => {
+    let calls = 0;
+    const request: RequestFn = async () => {
+      calls += 1;
+      throw new Error("network down");
+    };
+    const client = new R2Client(config, request, { retryAttempts: 2, retryBaseMs: 0, sleep: async () => {} });
+    await expect(client.head("a.md")).rejects.toThrow();
+    expect(calls).toBe(2);
+  });
+
+  it("does not retry a 404", async () => {
+    let calls = 0;
+    const request: RequestFn = async () => {
+      calls += 1;
+      return { status: 404, headers: {}, arrayBuffer: new TextEncoder().encode("<Error><Code>NoSuchKey</Code></Error>").buffer };
+    };
+    const client = new R2Client(config, request, { retryAttempts: 4, retryBaseMs: 0, sleep: async () => {} });
+    await expect(client.head("a.md")).rejects.toMatchObject({ status: 404 });
+    expect(calls).toBe(1);
+  });
+});

@@ -20,6 +20,19 @@ export interface HttpResponse {
 
 export type RequestFn = (req: HttpRequest) => Promise<HttpResponse>;
 
+export interface RetryOptions {
+  retryAttempts?: number;
+  retryBaseMs?: number;
+  sleep?: (ms: number) => Promise<void>;
+}
+
+const RETRY_ATTEMPTS = 4;
+const RETRY_BASE_MS = 500;
+
+function isTransientStatus(status: number): boolean {
+  return status === 429 || status >= 500;
+}
+
 export interface PutOptions {
   contentType?: string;
   meta?: Record<string, string>;
@@ -110,8 +123,29 @@ function decodeMeta(headers: Record<string, string>): RemoteMeta {
 export class R2Client {
   constructor(
     private readonly config: R2Config,
-    private readonly request: RequestFn
+    private readonly request: RequestFn,
+    private readonly retry: RetryOptions = {}
   ) {}
+
+  private async sendWithRetry(req: HttpRequest): Promise<HttpResponse> {
+    const attempts = this.retry.retryAttempts ?? RETRY_ATTEMPTS;
+    const base = this.retry.retryBaseMs ?? RETRY_BASE_MS;
+    const sleep = this.retry.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+    let lastError: unknown;
+    for (let attempt = 0; attempt < attempts; attempt += 1) {
+      try {
+        const res = await this.request(req);
+        if (!isTransientStatus(res.status)) return res;
+        lastError = new R2Error(`S3 ${res.status}`, res.status);
+      } catch (err) {
+        lastError = err;
+      }
+      if (attempt < attempts - 1) {
+        await sleep(base * 2 ** attempt + Math.floor(Math.random() * base));
+      }
+    }
+    throw lastError instanceof Error ? lastError : new Error(String(lastError));
+  }
 
   private async signed(
     method: string,
@@ -130,7 +164,7 @@ export class R2Client {
       region: this.config.region,
       service: DEFAULT_SERVICE,
     });
-    return this.request({
+    return this.sendWithRetry({
       url,
       method,
       headers: signedHeaders,
