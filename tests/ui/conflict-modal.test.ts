@@ -49,3 +49,17 @@ describe("conflictDiff", () => {
     expect(diff.some((l) => l.kind === "added" && l.text === "c")).toBe(true);
   });
 });
+
+describe("ConflictModal — apply to all", () => {
+  it("applies one choice to every remaining conflict", async () => {
+    const calls: [string, string][] = [];
+    const modal = new ConflictModal({} as App, conflicts, async (p, c) => {
+      calls.push([p, c]);
+    });
+    await modal.chooseAll("local");
+    expect(calls).toEqual([
+      ["a.md", "local"],
+      ["b.md", "local"],
+    ]);
+  });
+});

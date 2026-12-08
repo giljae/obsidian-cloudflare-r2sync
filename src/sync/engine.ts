@@ -443,7 +443,13 @@ export class SyncEngine {
     const obj = remoteMap.get(path);
     if (!obj) return { state: "R0" };
     const base = this.journal.files[path];
-    if (!base) return { state: "R+", etag: obj.etag, size: obj.size };
+    if (!base) {
+      // Without a base the only way to tell identical content apart is the
+      // fingerprint the uploader stored on the object; read it rather than
+      // flagging every shared file as a conflict.
+      const head = await this.deps.client.head(obj.key).catch(() => null);
+      return { state: "R+", fp: head?.meta.fingerprint, etag: obj.etag, size: obj.size };
+    }
     if (obj.etag === base.etag && obj.size === base.size) {
       return { state: "R=", fp: base.fp, etag: obj.etag, size: obj.size };
     }

@@ -335,3 +335,19 @@ describe("SyncEngine — preview failure", () => {
     expect(preview.uploads.count).toBe(0);
   });
 });
+
+describe("SyncEngine — adopt identical files without a base", () => {
+  it("adopts rather than conflicts when both sides hold the same bytes", async () => {
+    const a = new MemoryAdapter();
+    const bytes = new TextEncoder().encode("same-content-123");
+    await a.writeBinary("a.md", bytes.buffer);
+    const fp = await sha256Hex(bytes);
+    const r2 = new FakeR2();
+    r2.seed("vault/a.md", bytes, { "r2sync-fp": fp });
+    const { engine, journal } = makeEngine(a, r2);
+    const res = await engine.sync([]);
+    expect(res.conflicts).toHaveLength(0);
+    expect(res.success).toBe(true);
+    expect((await journal.load())!.files["a.md"].fp).toBe(fp);
+  });
+});

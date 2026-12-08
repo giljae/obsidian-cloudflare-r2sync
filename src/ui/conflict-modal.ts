@@ -73,6 +73,16 @@ export class ConflictModal extends Modal {
     else this.render();
   }
 
+  /** Resolve this and every remaining conflict with the same choice. */
+  async chooseAll(choice: ConflictChoice): Promise<void> {
+    while (this.current()) {
+      const conflict = this.current()!;
+      await this.onResolve(conflict.path, choice);
+      this.index += 1;
+    }
+    this.close();
+  }
+
   private render(): void {
     const conflict = this.current();
     if (!conflict) return;
@@ -128,6 +138,18 @@ export class ConflictModal extends Modal {
     }
     const open = buttons.createEl("button", { text: "Open file" });
     open.addEventListener("click", () => this.app.workspace.openLinkText(conflict.path, "", false));
+
+    const remaining = this.conflicts.length - this.index;
+    if (remaining > 1) {
+      const all = contentEl.createDiv({ cls: "cloudflare-r2-sync-conflict-buttons" });
+      for (const option of [
+        { choice: "local" as const, label: `Keep this device for all ${remaining}` },
+        { choice: "remote" as const, label: `Keep remote for all ${remaining}` },
+      ]) {
+        const button = all.createEl("button", { text: option.label });
+        button.addEventListener("click", () => void this.chooseAll(option.choice));
+      }
+    }
   }
 
   private sideSummary(size?: number, mtime?: number): string {
