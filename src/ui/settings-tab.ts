@@ -114,8 +114,8 @@ export class CloudflareR2SyncSettingsTab extends PluginSettingTab {
             text.setValue(this.settings.secretAccessKey);
             text.onChange((value) => {
               this.settings.secretAccessKey = value.trim();
-              void this.host.saveSettings();
             });
+            text.inputEl.addEventListener("blur", () => void this.host.saveSettings());
             return text;
           });
         },

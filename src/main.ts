@@ -48,6 +48,20 @@ export function resolveSecret(stored: string, lookup: (id: string) => string | n
   return lookup(stored) ?? stored;
 }
 
+/** A signature of the connection fields; the engine is rebuilt when it changes. */
+export function engineSignature(settings: PluginSettings): string {
+  return [
+    settings.accountId,
+    settings.bucket,
+    settings.prefix,
+    settings.accessKeyId,
+    settings.secretAccessKey,
+    settings.region,
+    settings.endpoint,
+    settings.pathStyle,
+  ].join("|");
+}
+
 function newDeviceId(): string {
   const uuid = globalThis.crypto?.randomUUID?.();
   return uuid ?? `dev-${Math.random().toString(36).slice(2, 10)}`;
@@ -65,6 +79,8 @@ export default class CloudflareR2SyncPlugin extends Plugin {
   private destinationFp: string | null = null;
   private warnedUnsafe = new Set<string>();
   private lastSkipped: SkipInfo[] = [];
+  private bootedSignature = "";
+  private ready = false;
   private lastSyncResult: SyncResult = { success: true, conflicts: [], skipped: [] };
 
   async onload(): Promise<void> {
@@ -93,7 +109,8 @@ export default class CloudflareR2SyncPlugin extends Plugin {
       new SetupGuideModal(this.app).open();
     }
 
-    if (connectionReady(this.settings)) this.bootSyncEngine();
+    this.ready = true;
+    this.ensureEngine();
 
     this.app.workspace.onLayoutReady(() => {
       if (this.settings.syncOnStartup) void this.runFullSync();
@@ -124,6 +141,14 @@ export default class CloudflareR2SyncPlugin extends Plugin {
 
   async saveSettings(): Promise<void> {
     await this.saveData(this.settings);
+    this.ensureEngine();
+  }
+
+  /** Rebuild the sync engine when the connection settings changed. */
+  private ensureEngine(): void {
+    if (!this.ready || !connectionReady(this.settings)) return;
+    if (this.engine && this.bootedSignature === engineSignature(this.settings)) return;
+    this.bootSyncEngine();
   }
 
   /** Re-render the settings tab (called by the tab on structural changes). */
@@ -232,6 +257,7 @@ export default class CloudflareR2SyncPlugin extends Plugin {
       }
     );
     this.restartPeriodicSync();
+    this.bootedSignature = engineSignature(this.settings);
     void this.refreshDestinationState();
   }
 
@@ -290,6 +316,7 @@ export default class CloudflareR2SyncPlugin extends Plugin {
     this.settings.accessKeyId = "";
     this.settings.secretAccessKey = "";
     this.settings.verified = false;
+    this.bootedSignature = "";
     await this.saveSettings();
     this.setStatus("idle");
     this.settingsTab?.update();
@@ -375,6 +402,7 @@ export default class CloudflareR2SyncPlugin extends Plugin {
   }
 
   async triggerManualSync(): Promise<void> {
+    this.ensureEngine();
     if (!this.syncQueue) {
       new Notice("Cloudflare R2 Sync: not connected. Open settings to set it up.");
       return;
@@ -383,6 +411,7 @@ export default class CloudflareR2SyncPlugin extends Plugin {
   }
 
   private async pullRemoteChanges(): Promise<void> {
+    this.ensureEngine();
     if (!this.engine || !this.syncQueue) return;
     this.setStatus("pulling");
     try {

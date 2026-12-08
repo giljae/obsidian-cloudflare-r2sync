@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { connectionReady, collectSyncableFiles, shouldShowSetupGuide, isFirstSync, resolveSecret } from "../src/main";
+import { connectionReady, collectSyncableFiles, shouldShowSetupGuide, isFirstSync, resolveSecret, engineSignature } from "../src/main";
 import { DEFAULT_SETTINGS } from "../src/types";
 
 describe("connectionReady", () => {
@@ -47,5 +47,15 @@ describe("resolveSecret", () => {
   it("prefers the secret-store value and falls back to the raw string", () => {
     expect(resolveSecret("my-id", (id) => (id === "my-id" ? "the-value" : null))).toBe("the-value");
     expect(resolveSecret("raw-value", () => null)).toBe("raw-value");
+  });
+});
+
+describe("engineSignature", () => {
+  it("changes when any connection field changes", () => {
+    const a = engineSignature(DEFAULT_SETTINGS);
+    expect(engineSignature({ ...DEFAULT_SETTINGS })).toBe(a);
+    expect(engineSignature({ ...DEFAULT_SETTINGS, secretAccessKey: "x" })).not.toBe(a);
+    expect(engineSignature({ ...DEFAULT_SETTINGS, bucket: "b" })).not.toBe(a);
+    expect(engineSignature({ ...DEFAULT_SETTINGS, prefix: "p" })).not.toBe(a);
   });
 });
