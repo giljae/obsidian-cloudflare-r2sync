@@ -29,13 +29,14 @@ function makeHost(settings: PluginSettings) {
 }
 
 describe("connectionStatusLabel", () => {
-  it("reports not connected until every credential is present", () => {
+  it("distinguishes not connected, configured, and connected", () => {
     expect(connectionStatusLabel(DEFAULT_SETTINGS)).toBe("Not connected");
-    const s: PluginSettings = {
+    const filled: PluginSettings = {
       ...DEFAULT_SETTINGS,
       accountId: "acct", bucket: "b", accessKeyId: "AK", secretAccessKey: "SK", prefix: "p",
     };
-    expect(connectionStatusLabel(s)).toBe("b @ acct (prefix p)");
+    expect(connectionStatusLabel(filled)).toBe("Configured — press Test connection");
+    expect(connectionStatusLabel({ ...filled, verified: true })).toBe("Connected · b @ acct (prefix p)");
   });
 });
 

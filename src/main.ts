@@ -217,11 +217,13 @@ export default class CloudflareR2SyncPlugin extends Plugin {
             this.settings.lastSyncTime = Date.now();
             this.settings.lastError = "";
             this.settings.lastErrorAt = 0;
+            this.settings.verified = true;
             void this.saveSettings();
             void this.refreshDestinationState();
           } else if (status === "error") {
             this.settings.lastError = detail ?? "Sync failed";
             this.settings.lastErrorAt = Date.now();
+            this.settings.verified = false;
             void this.saveSettings();
           }
         },
@@ -258,10 +260,14 @@ export default class CloudflareR2SyncPlugin extends Plugin {
     try {
       const client = this.makeClient();
       await client.listAll(joinPrefix(this.settings.prefix, ""));
+      this.settings.verified = true;
       new Notice(`Connected to ${this.settings.bucket}.`);
     } catch (err) {
+      this.settings.verified = false;
       new Notice(`Cloudflare R2 Sync: ${classifyR2Error(err)}`);
     }
+    await this.saveSettings();
+    this.settingsTab?.update();
   }
 
   async disconnect(): Promise<void> {
@@ -272,6 +278,7 @@ export default class CloudflareR2SyncPlugin extends Plugin {
     this.settings.bucket = "";
     this.settings.accessKeyId = "";
     this.settings.secretAccessKey = "";
+    this.settings.verified = false;
     await this.saveSettings();
     this.setStatus("idle");
     this.settingsTab?.update();

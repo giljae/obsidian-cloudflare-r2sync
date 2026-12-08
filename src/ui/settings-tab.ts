@@ -22,8 +22,16 @@ export function connectionStatusLabel(settings: PluginSettings): string {
   if (!settings.accountId || !settings.bucket || !settings.accessKeyId || !settings.secretAccessKey) {
     return "Not connected";
   }
+  if (!settings.verified) return "Configured — press Test connection";
   const prefix = settings.prefix ? ` (prefix ${settings.prefix})` : "";
-  return `${settings.bucket} @ ${settings.accountId}${prefix}`;
+  return `Connected · ${settings.bucket} @ ${settings.accountId}${prefix}`;
+}
+
+/** True when every credential field is filled. */
+function hasCredentials(settings: PluginSettings): boolean {
+  return Boolean(
+    settings.accountId && settings.bucket && settings.accessKeyId && settings.secretAccessKey
+  );
 }
 
 /** True when a base already exists for a different bucket/prefix. */
@@ -60,12 +68,14 @@ export class CloudflareR2SyncSettingsTab extends PluginSettingTab {
         setting.addButton((button) =>
           button.setButtonText("Setup guide").onClick(() => this.host.openSetupGuide?.())
         );
-        setting.addButton((button) =>
-          button
-            .setButtonText("Disconnect")
-            .setDestructive()
-            .onClick(() => this.host.disconnect?.())
-        );
+        if (hasCredentials(s)) {
+          setting.addButton((button) =>
+            button
+              .setButtonText("Disconnect")
+              .setDestructive()
+              .onClick(() => this.host.disconnect?.())
+          );
+        }
       },
     };
 
@@ -92,7 +102,7 @@ export class CloudflareR2SyncSettingsTab extends PluginSettingTab {
       },
       {
         name: "Secret Access Key",
-        desc: "R2 Secret Access Key (from the same token). This field uses Obsidian's secret store — create a secret and paste the key as its value.",
+        desc: "R2 Secret Access Key (from the same token). Click the field: in Obsidian's dialog the ID can be any name you like; paste the Secret Access Key as the value.",
         control: { type: "secret", key: "secretAccessKey" },
       },
       {

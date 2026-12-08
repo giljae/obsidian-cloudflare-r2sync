@@ -33,6 +33,7 @@ export interface PluginSettings extends R2Config {
   lastError: string;
   lastErrorAt: number;
   setupGuideSeen: boolean;
+  verified: boolean;
 }
 
 export const DEFAULT_SETTINGS: PluginSettings = {
@@ -58,6 +59,7 @@ export const DEFAULT_SETTINGS: PluginSettings = {
   lastError: "",
   lastErrorAt: 0,
   setupGuideSeen: false,
+  verified: false,
 };
 
 export type SyncStatus =

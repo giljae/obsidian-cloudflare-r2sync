@@ -15,3 +15,9 @@ describe("SETUP_STEPS — Cloudflare wording", () => {
     expect(SETUP_STEPS.some((s) => /general Cloudflare API token/i.test(s.body))).toBe(true);
   });
 });
+
+describe("SETUP_STEPS — secret dialog guidance", () => {
+  it("tells the user the secret dialog ID can be any name", () => {
+    expect(SETUP_STEPS.some((s) => /any name/i.test(s.body))).toBe(true);
+  });
+});

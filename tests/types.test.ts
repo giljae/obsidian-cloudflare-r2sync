@@ -6,5 +6,6 @@ describe("DEFAULT_SETTINGS additions", () => {
     expect(DEFAULT_SETTINGS.lastError).toBe("");
     expect(DEFAULT_SETTINGS.lastErrorAt).toBe(0);
     expect(DEFAULT_SETTINGS.setupGuideSeen).toBe(false);
+    expect(DEFAULT_SETTINGS.verified).toBe(false);
   });
 });
