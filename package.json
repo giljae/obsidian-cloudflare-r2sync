@@ -1,6 +1,6 @@
 {
   "name": "obsidian-cloudflare-r2sync",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "Sync your Obsidian vault across devices through a private Cloudflare R2 bucket.",
   "main": "main.js",
   "scripts": {

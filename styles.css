@@ -1,55 +1,55 @@
 /* Cloudflare R2 Vault Sync — plugin styles. */
 
-.cloudflare-r2-sync-status {
+.cloudflare-vault-sync-status {
   cursor: pointer;
 }
-.cloudflare-r2-sync-status.is-error {
+.cloudflare-vault-sync-status.is-error {
   color: var(--text-error);
 }
-.cloudflare-r2-sync-status.is-conflict {
+.cloudflare-vault-sync-status.is-conflict {
   color: var(--text-warning);
 }
 
-.cloudflare-r2-sync-ribbon.is-syncing svg {
-  animation: cloudflare-r2-sync-spin 1s linear infinite;
+.cloudflare-vault-sync-ribbon.is-syncing svg {
+  animation: cloudflare-vault-sync-spin 1s linear infinite;
 }
-.cloudflare-r2-sync-ribbon.is-error {
+.cloudflare-vault-sync-ribbon.is-error {
   color: var(--text-error);
 }
-.cloudflare-r2-sync-ribbon.is-conflict {
+.cloudflare-vault-sync-ribbon.is-conflict {
   color: var(--text-warning);
 }
 
-@keyframes cloudflare-r2-sync-spin {
+@keyframes cloudflare-vault-sync-spin {
   to {
     transform: rotate(360deg);
   }
 }
 
 /* Conflict modal */
-.cloudflare-r2-sync-conflict-file {
+.cloudflare-vault-sync-conflict-file {
   font-family: var(--font-monospace);
   font-size: var(--font-smaller);
 }
-.cloudflare-r2-sync-conflict-columns {
+.cloudflare-vault-sync-conflict-columns {
   display: flex;
   gap: 12px;
   margin: 12px 0;
 }
-.cloudflare-r2-sync-conflict-column {
+.cloudflare-vault-sync-conflict-column {
   flex: 1 1 0;
   min-width: 0;
 }
-.cloudflare-r2-sync-conflict-column pre {
+.cloudflare-vault-sync-conflict-column pre {
   max-height: 40vh;
   overflow: auto;
   white-space: pre-wrap;
 }
-.cloudflare-r2-sync-conflict-label {
+.cloudflare-vault-sync-conflict-label {
   font-weight: var(--font-semibold);
   margin-bottom: 4px;
 }
-.cloudflare-r2-sync-conflict-buttons {
+.cloudflare-vault-sync-conflict-buttons {
   display: flex;
   gap: 8px;
   justify-content: flex-end;

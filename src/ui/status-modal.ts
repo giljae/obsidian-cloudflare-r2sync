@@ -35,7 +35,7 @@ export class StatusModal extends Modal {
     for (const line of statusLines(this.settings, this.skips)) {
       contentEl.createEl("p", { text: line });
     }
-    const buttons = contentEl.createDiv({ cls: "cloudflare-r2-sync-conflict-buttons" });
+    const buttons = contentEl.createDiv({ cls: "cloudflare-vault-sync-conflict-buttons" });
     const retry = buttons.createEl("button", { text: "Retry", cls: "mod-cta" });
     retry.addEventListener("click", () => {
       this.close();

@@ -16,7 +16,7 @@ export class StatusBarItem {
 
   constructor(plugin: Plugin) {
     this.el = plugin.addStatusBarItem();
-    this.el.addClass("cloudflare-r2-sync-status");
+    this.el.addClass("cloudflare-vault-sync-status");
     this.set("idle");
   }
 

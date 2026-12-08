@@ -8,7 +8,7 @@
 
 **Tech Stack:** TypeScript, Obsidian API, esbuild, vitest, `hash-wasm` (unchanged).
 
-**Spec:** `docs/superpowers/specs/2026-12-08-cloudflare-r2-sync-product-design.md`
+**Spec:** `docs/superpowers/specs/2026-12-08-cloudflare-vault-sync-product-design.md`
 
 ## Global Constraints
 
@@ -17,7 +17,7 @@
 - Credentials live only in `data.json`; never uploaded. The plugin's `data.json` and `journal.json` stay excluded.
 - **Do not change** the 0.1.0 sync rules, conflict modes, tombstones, path-safety, or exclusions.
 - English-only strings, centralized in `src/ui/messages.ts`.
-- New UI uses Obsidian components only; class prefix `cloudflare-r2-sync-`.
+- New UI uses Obsidian components only; class prefix `cloudflare-vault-sync-`.
 - Retry constants: `RETRY_ATTEMPTS = 4`, `RETRY_BASE_MS = 500`, exponential with jitter; retry on a thrown network error and on HTTP `429`/`5xx`. `412` stays in the engine.
 - Version **0.2.0** in `manifest.json`, `package.json`, `versions.json`.
 
@@ -390,7 +390,7 @@ Expected: FAIL — `conflictDiff` missing.
 
 - [ ] **Step 3: Implement**
 
-Add `conflictDiff`. In `render()`: show `size · mtime` per side, render the diff lines when not binary (classes `cloudflare-r2-sync-removed`/`-added`), show the binary note instead of the `pre` blocks when `binary`, and add an **Open file** button calling `this.app.workspace.openLinkText(conflict.path, "", false)`.
+Add `conflictDiff`. In `render()`: show `size · mtime` per side, render the diff lines when not binary (classes `cloudflare-vault-sync-removed`/`-added`), show the binary note instead of the `pre` blocks when `binary`, and add an **Open file** button calling `this.app.workspace.openLinkText(conflict.path, "", false)`.
 
 - [ ] **Step 4: Run tests to verify they pass**
 

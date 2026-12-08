@@ -9,7 +9,7 @@ import type { R2Config, SkipInfo } from "../../src/types";
 import { MemoryAdapter } from "../helpers/memory-adapter";
 import { FakeR2 } from "../helpers/fake-r2";
 
-const JOURNAL_PATH = ".obsidian/plugins/cloudflare-r2-sync/journal.json";
+const JOURNAL_PATH = ".obsidian/plugins/cloudflare-vault-sync/journal.json";
 
 function makeEngine(adapter: MemoryAdapter, r2: FakeR2, overrides: Partial<EngineDeps> = {}) {
   const config: R2Config = {

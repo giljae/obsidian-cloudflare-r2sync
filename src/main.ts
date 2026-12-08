@@ -94,7 +94,7 @@ export default class CloudflareR2SyncPlugin extends Plugin {
     this.ribbonEl = this.addRibbonIcon("cloud", "Cloudflare R2 Vault Sync: sync now", () =>
       void this.triggerManualSync()
     );
-    this.ribbonEl.addClass("cloudflare-r2-sync-ribbon");
+    this.ribbonEl.addClass("cloudflare-vault-sync-ribbon");
 
     this.settingsTab = new CloudflareR2SyncSettingsTab(this.app, this);
     this.addSettingTab(this.settingsTab);

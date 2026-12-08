@@ -14,7 +14,7 @@ describe("StatusBarItem", () => {
     const { item, el } = makeItem();
     item.set("idle");
     expect(el.text).toBe("✓ Up to date");
-    expect(el.classes.has("cloudflare-r2-sync-status")).toBe(true);
+    expect(el.classes.has("cloudflare-vault-sync-status")).toBe(true);
   });
   it("flags conflict and error states", () => {
     const { item, el } = makeItem();

@@ -5,7 +5,7 @@
 - **Audience (confirmed):** non-technical Obsidian users installing from the
   community plugin store; **English** UI and documentation.
 - **Base:** the shipped 0.1.0 implementation
-  (`docs/superpowers/specs/2026-12-08-cloudflare-r2-sync-design.md`). This
+  (`docs/superpowers/specs/2026-12-08-cloudflare-vault-sync-design.md`). This
   document only covers the *product-completeness* work; it changes no sync
   semantics that 0.1.0 established.
 

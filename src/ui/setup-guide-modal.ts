@@ -38,12 +38,12 @@ export class SetupGuideModal extends Modal {
     contentEl.createEl("h3", { text: "Set up Cloudflare R2 Vault Sync" });
 
     for (const step of SETUP_STEPS) {
-      const div = contentEl.createDiv({ cls: "cloudflare-r2-sync-setup-step" });
+      const div = contentEl.createDiv({ cls: "cloudflare-vault-sync-setup-step" });
       div.createEl("h4", { text: step.title });
       div.createEl("p", { text: step.body });
     }
 
-    const buttons = contentEl.createDiv({ cls: "cloudflare-r2-sync-conflict-buttons" });
+    const buttons = contentEl.createDiv({ cls: "cloudflare-vault-sync-conflict-buttons" });
     const open = buttons.createEl("button", { text: "Open Cloudflare R2" });
     open.addEventListener("click", () => window.open(R2_DASHBOARD, "_blank"));
   }

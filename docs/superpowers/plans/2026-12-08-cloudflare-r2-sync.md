@@ -8,12 +8,12 @@
 
 **Tech Stack:** TypeScript, Obsidian API (`Plugin`, `PluginSettingTab`, `DataAdapter`, `requestUrl`), esbuild, vitest, `hash-wasm` (pure-JS SHA-256/HMAC fallback).
 
-**Spec:** `docs/superpowers/specs/2026-12-08-cloudflare-r2-sync-design.md`
+**Spec:** `docs/superpowers/specs/2026-12-08-cloudflare-vault-sync-design.md`
 
 ## Global Constraints
 
 - Obsidian **1.13.0+**; `manifest.json` `isDesktopOnly: false`.
-- Plugin id **`cloudflare-r2-sync`**; display name **`Cloudflare R2 Vault Sync`**; repo `obsidian-cloudflare-r2sync`.
+- Plugin id **`cloudflare-vault-sync`**; display name **`Cloudflare R2 Vault Sync`**; repo `obsidian-cloudflare-r2sync`.
 - All network I/O goes through Obsidian's `requestUrl` (`throw: false`). Never `fetch`/`XMLHttpRequest`.
 - Filesystem access only through `DataAdapter`. No `require('fs')`, no Node globals at runtime.
 - Credentials live only in `data.json`; the Secret Access Key is **never** uploaded. The plugin's own `data.json` and `journal.json` are always excluded from sync.
@@ -58,7 +58,7 @@ import { DEFAULT_SETTINGS } from "../src/types";
 
 describe("constants", () => {
   it("has the confirmed id and endpoint", () => {
-    expect(PLUGIN_ID).toBe("cloudflare-r2-sync");
+    expect(PLUGIN_ID).toBe("cloudflare-vault-sync");
     expect(r2Endpoint("abc123")).toBe("https://abc123.r2.cloudflarestorage.com");
   });
   it("ships the spec defaults", () => {
@@ -164,7 +164,7 @@ export default defineConfig({
 
 ```json
 {
-  "id": "cloudflare-r2-sync",
+  "id": "cloudflare-vault-sync",
   "name": "Cloudflare R2 Vault Sync",
   "version": "0.1.0",
   "minAppVersion": "1.13.0",
@@ -809,7 +809,7 @@ const config: R2Config = { accountId: "a", bucket: "b", prefix: "p", accessKeyId
 
 describe("JournalStore", () => {
   it("round-trips a journal and returns null before any save", async () => {
-    const store = new JournalStore(new MemoryAdapter(), "plugins/cloudflare-r2-sync/journal.json");
+    const store = new JournalStore(new MemoryAdapter(), "plugins/cloudflare-vault-sync/journal.json");
     expect(await store.load()).toBeNull();
     const j = emptyJournal(await destinationFingerprint(config));
     j.files["a.md"] = { fp: "h", etag: "e", size: 1, mtime: 2, device: "d", syncedAt: 3 };
@@ -1123,7 +1123,7 @@ Assert the label text and `is-conflict`/`is-error` classes for `idle`/`conflict`
 
 Run: `npx vitest run tests/ui/status-bar.test.ts` — expected FAIL, module not found.
 
-- [ ] **Step 3: Port `src/ui/status-bar.ts`** from `obsidian-github-sync`, changing the labels to the R2 set (`Checking R2…`, `Uploading…`) and the CSS class prefix to `cloudflare-r2-sync-status`.
+- [ ] **Step 3: Port `src/ui/status-bar.ts`** from `obsidian-github-sync`, changing the labels to the R2 set (`Checking R2…`, `Uploading…`) and the CSS class prefix to `cloudflare-vault-sync-status`.
 
 - [ ] **Step 4: Run test to verify it passes**
 
@@ -1159,7 +1159,7 @@ Run: `npx vitest run tests/ui/conflict-modal.test.ts` — expected FAIL, module 
 
 - [ ] **Step 3: Implement `src/ui/conflict-modal.ts`**
 
-Adapt `obsidian-github-sync`'s modal: show `File N of M · path`; render the text diff when both sides have text; render the two columns; buttons per `mode` as above; a size/mtime line; and for deleted sides, a "This side has no file" placeholder. Class prefix `cloudflare-r2-sync-*`.
+Adapt `obsidian-github-sync`'s modal: show `File N of M · path`; render the text diff when both sides have text; render the two columns; buttons per `mode` as above; a size/mtime line; and for deleted sides, a "This side has no file" placeholder. Class prefix `cloudflare-vault-sync-*`.
 
 - [ ] **Step 4: Run test to verify it passes**
 
@@ -1285,7 +1285,7 @@ git commit -m "docs: add manual end-to-end checklist"
 
 - [ ] **Step 1: Write `styles.css`**
 
-Add the conflict-modal and status-bar classes used in Tasks 16–17 (`cloudflare-r2-sync-status`, `cloudflare-r2-sync-diff`, `cloudflare-r2-sync-conflict-columns`, `is-conflict`, `is-error`, `is-syncing`), modeled on the sibling plugin's stylesheet.
+Add the conflict-modal and status-bar classes used in Tasks 16–17 (`cloudflare-vault-sync-status`, `cloudflare-vault-sync-diff`, `cloudflare-vault-sync-conflict-columns`, `is-conflict`, `is-error`, `is-syncing`), modeled on the sibling plugin's stylesheet.
 
 - [ ] **Step 2: Write the README (English)**
 

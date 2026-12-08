@@ -4,7 +4,7 @@ import { DEFAULT_SETTINGS } from "../src/types";
 
 describe("constants", () => {
   it("has the confirmed id and endpoint", () => {
-    expect(PLUGIN_ID).toBe("cloudflare-r2-sync");
+    expect(PLUGIN_ID).toBe("cloudflare-vault-sync");
     expect(r2Endpoint("abc123")).toBe("https://abc123.r2.cloudflarestorage.com");
   });
   it("ships the spec defaults", () => {

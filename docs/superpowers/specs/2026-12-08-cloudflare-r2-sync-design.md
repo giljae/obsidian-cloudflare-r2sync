@@ -3,7 +3,7 @@
 - **Date:** 2026-12-08
 - **Status:** Draft, awaiting human approval
 - **Name (confirmed):** display name **"Cloudflare R2 Vault Sync"**; plugin id
-  **`cloudflare-r2-sync`**; source repo **`obsidian-cloudflare-r2sync`**.
+  **`cloudflare-vault-sync`**; source repo **`obsidian-cloudflare-r2sync`**.
 - **README language (confirmed):** English.
 - **Lineage:** a **new plugin written from scratch**, sibling to
   `obsidian-github-sync` (same author, MIT). It reuses that plugin's *approach*
@@ -143,11 +143,11 @@ hashes**, using mtime only as a hint. Three ways to build it were weighed:
 
 ## 8. Calls made by the builder (check these)
 
-- **Plugin id** `cloudflare-r2-sync` (repo is `obsidian-cloudflare-r2sync`).
+- **Plugin id** `cloudflare-vault-sync` (repo is `obsidian-cloudflare-r2sync`).
 - **Anonymous credentials** (no sign-up), matching the sibling plugin; no
   telemetry.
 - **Base journal location:** a separate local file
-  `<configDir>/plugins/cloudflare-r2-sync/journal.json`, written through
+  `<configDir>/plugins/cloudflare-vault-sync/journal.json`, written through
   `app.vault.adapter` (never indexed as a vault file, always excluded). Settings
   stay in `data.json`. Rationale: keeps the (potentially large) per-file base
   out of `data.json`, avoids IndexedDB migrations, works everywhere.

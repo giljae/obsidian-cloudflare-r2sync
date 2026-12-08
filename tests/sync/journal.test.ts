@@ -7,7 +7,7 @@ const config: R2Config = { accountId: "a", bucket: "b", prefix: "p", accessKeyId
 
 describe("JournalStore", () => {
   it("round-trips a journal and returns null before any save", async () => {
-    const store = new JournalStore(new MemoryAdapter(), "plugins/cloudflare-r2-sync/journal.json");
+    const store = new JournalStore(new MemoryAdapter(), "plugins/cloudflare-vault-sync/journal.json");
     expect(await store.load()).toBeNull();
     const j = emptyJournal(await destinationFingerprint(config));
     j.files["a.md"] = { fp: "h", etag: "e", size: 1, mtime: 2, device: "d", syncedAt: 3 };

@@ -1,10 +1,17 @@
 # Changelog
 
+## 0.2.3
+
+- Changed the plugin **id** to `cloudflare-vault-sync`. The Community directory
+  requires an id of lowercase letters and hyphens only (the previous
+  `cloudflare-r2-sync` contained a digit). The display name stays **Cloudflare R2
+  Vault Sync**.
+
 ## 0.2.2
 
 - Renamed the plugin to **Cloudflare R2 Vault Sync** (the display name
   "Cloudflare R2 Sync" was already used by another community plugin). The plugin
-  **id `cloudflare-r2-sync` is unchanged**, so existing settings and installations
+  **id `cloudflare-vault-sync` is unchanged**, so existing settings and installations
   keep working.
 
 ## 0.2.1

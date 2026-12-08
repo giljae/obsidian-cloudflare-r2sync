@@ -52,7 +52,7 @@ Write** permission and scope it to your bucket. Copy the **Access Key ID** and t
   **Cloudflare R2 Vault Sync**, install and enable.
 - **BRAT:** add this repository's URL in BRAT settings.
 - **Manual:** copy `main.js`, `manifest.json` and `styles.css` from the latest
-  release into `<vault>/.obsidian/plugins/cloudflare-r2-sync/`, then enable it.
+  release into `<vault>/.obsidian/plugins/cloudflare-vault-sync/`, then enable it.
 
 ### 4. Connect
 
@@ -209,7 +209,7 @@ deletion** or **Keep this device** once.
   own HTTP client (so **no bucket CORS setup is needed**).
 - **No telemetry, no analytics, no third-party servers.**
 - Your credentials are stored only in Obsidian's local plugin data
-  (`.obsidian/plugins/cloudflare-r2-sync/data.json`) and are never uploaded.
+  (`.obsidian/plugins/cloudflare-vault-sync/data.json`) and are never uploaded.
 - **To revoke access:** Cloudflare dashboard → **R2 → API → Manage API tokens** →
   delete the token.
 

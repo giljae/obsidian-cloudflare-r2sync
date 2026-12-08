@@ -90,7 +90,7 @@ export class ConflictModal extends Modal {
     contentEl.empty();
     contentEl.createEl("h3", { text: "Resolve conflict" });
     contentEl.createEl("p", {
-      cls: "cloudflare-r2-sync-conflict-file",
+      cls: "cloudflare-vault-sync-conflict-file",
       text: `File ${this.index + 1} of ${this.conflicts.length} · ${conflict.path}`,
     });
 
@@ -98,19 +98,19 @@ export class ConflictModal extends Modal {
     if (diff) {
       const changed = diff.filter((line) => line.kind !== "same");
       if (changed.length > 0) {
-        const preview = contentEl.createDiv({ cls: "cloudflare-r2-sync-diff" });
+        const preview = contentEl.createDiv({ cls: "cloudflare-vault-sync-diff" });
         for (const line of changed) {
           preview.createDiv({
-            cls: `cloudflare-r2-sync-diff-line cloudflare-r2-sync-${line.kind}`,
+            cls: `cloudflare-vault-sync-diff-line cloudflare-vault-sync-${line.kind}`,
             text: `${line.kind === "removed" ? "-" : "+"} ${line.text}`,
           });
         }
       }
     }
 
-    const columns = contentEl.createDiv({ cls: "cloudflare-r2-sync-conflict-columns" });
-    const mine = columns.createDiv({ cls: "cloudflare-r2-sync-conflict-column" });
-    mine.createDiv({ cls: "cloudflare-r2-sync-conflict-label", text: "This device" });
+    const columns = contentEl.createDiv({ cls: "cloudflare-vault-sync-conflict-columns" });
+    const mine = columns.createDiv({ cls: "cloudflare-vault-sync-conflict-column" });
+    mine.createDiv({ cls: "cloudflare-vault-sync-conflict-label", text: "This device" });
     mine.createEl("p", { text: this.sideSummary(conflict.oursSize, conflict.oursMtime) });
     mine.createEl("pre", {
       text: conflict.binary
@@ -120,8 +120,8 @@ export class ConflictModal extends Modal {
           : conflict.ours,
     });
 
-    const theirs = columns.createDiv({ cls: "cloudflare-r2-sync-conflict-column" });
-    theirs.createDiv({ cls: "cloudflare-r2-sync-conflict-label", text: "From R2" });
+    const theirs = columns.createDiv({ cls: "cloudflare-vault-sync-conflict-column" });
+    theirs.createDiv({ cls: "cloudflare-vault-sync-conflict-label", text: "From R2" });
     theirs.createEl("p", { text: this.sideSummary(conflict.theirsSize, conflict.theirsMtime) });
     theirs.createEl("pre", {
       text: conflict.binary
@@ -131,7 +131,7 @@ export class ConflictModal extends Modal {
           : conflict.theirs,
     });
 
-    const buttons = contentEl.createDiv({ cls: "cloudflare-r2-sync-conflict-buttons" });
+    const buttons = contentEl.createDiv({ cls: "cloudflare-vault-sync-conflict-buttons" });
     for (const option of conflictChoices(conflict.mode)) {
       const button = buttons.createEl("button", { text: option.label });
       button.addEventListener("click", () => void this.choose(option.choice));
@@ -141,7 +141,7 @@ export class ConflictModal extends Modal {
 
     const remaining = this.conflicts.length - this.index;
     if (remaining > 1) {
-      const all = contentEl.createDiv({ cls: "cloudflare-r2-sync-conflict-buttons" });
+      const all = contentEl.createDiv({ cls: "cloudflare-vault-sync-conflict-buttons" });
       for (const option of [
         { choice: "local" as const, label: `Keep this device for all ${remaining}` },
         { choice: "remote" as const, label: `Keep remote for all ${remaining}` },

@@ -49,7 +49,7 @@ export class PreviewModal extends Modal {
       });
     }
 
-    const buttons = contentEl.createDiv({ cls: "cloudflare-r2-sync-conflict-buttons" });
+    const buttons = contentEl.createDiv({ cls: "cloudflare-vault-sync-conflict-buttons" });
     const cancel = buttons.createEl("button", { text: "Cancel" });
     cancel.addEventListener("click", () => this.close());
     const confirm = buttons.createEl("button", { text: "Sync now", cls: "mod-cta" });
