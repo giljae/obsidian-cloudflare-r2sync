@@ -16,7 +16,7 @@ import { findUnsafePaths, type UnsafePath } from "../util/path-safety";
 import { fingerprintFile } from "./fingerprint";
 import { destinationFingerprint, emptyJournal, type JournalStore } from "./journal";
 import { planPath } from "./planner";
-import { readTombstones, pruneTombstones, writeTombstone } from "./tombstones";
+import { readTombstones, pruneTombstones, writeTombstone, type Tombstone } from "./tombstones";
 import type {
   ConflictFile,
   ConflictMode,
@@ -26,6 +26,7 @@ import type {
   R2Config,
   RemoteObject,
   RemoteState,
+  PreviewResult,
   SkipInfo,
   SyncAction,
   SyncPlanItem,
@@ -49,6 +50,15 @@ export type ConflictResolution =
   | { kind: "local" }
   | { kind: "remote" }
   | { kind: "keep-both" };
+
+interface Classification {
+  plans: SyncPlanItem[];
+  localInfo: Map<string, { state: LocalState; fp?: string }>;
+  remoteInfo: Map<string, { state: RemoteState; fp?: string; etag?: string; size?: number }>;
+  remoteMap: Map<string, RemoteObject>;
+  tombstones: Map<string, Tombstone>;
+  unsafeSkips: SkipInfo[];
+}
 
 function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
   const out = new ArrayBuffer(bytes.byteLength);
@@ -110,28 +120,20 @@ export class SyncEngine {
 
   // ── Run ──────────────────────────────────────────────────────────────────
 
-  private async run(): Promise<SyncResult> {
-    const { adapter, client, config, excludePatterns, deviceId } = this.deps;
-    const skipped: SkipInfo[] = [];
-    const note = (skips: SkipInfo[]) => {
-      if (skips.length === 0) return;
-      skipped.push(...skips);
-      this.deps.onSkip?.(skips);
-    };
-
-    const destination = await destinationFingerprint(config);
+  private async prepareJournal(): Promise<Journal> {
+    const destination = await destinationFingerprint(this.deps.config);
     const loaded = await this.deps.journal.load();
     this.journal = !loaded || loaded.destination !== destination ? emptyJournal(destination) : loaded;
+    return this.journal;
+  }
 
-    if (Object.keys(this.journal.conflicts).length > 0) {
-      return { success: false, conflicts: await this.describeConflicts(), skipped };
-    }
+  /** Scan, classify, and plan. Reads only; never writes to the vault or bucket. */
+  private async classify(): Promise<Classification> {
+    const { client, config, excludePatterns } = this.deps;
 
-    // Local scan.
     const allLocal = await this.listLocal();
     const localPaths = allLocal.filter((path) => !isExcluded(path, excludePatterns));
 
-    // Remote scan.
     const listing = await client.listAll(joinPrefix(config.prefix, ""));
     const remoteMap = new Map<string, RemoteObject>();
     for (const obj of listing) {
@@ -145,20 +147,12 @@ export class SyncEngine {
     // remote key would otherwise be written to a name this OS cannot hold.
     const unsafe = findUnsafePaths([...new Set([...localPaths, ...remoteMap.keys()])]);
     const unsafeSet = new Set(unsafe.map((u) => u.path));
-    note(unsafe.map((u) => ({ path: u.path, reason: unsafeReason(u) })));
+    const unsafeSkips: SkipInfo[] = unsafe.map((u) => ({ path: u.path, reason: unsafeReason(u) }));
     for (const path of unsafeSet) remoteMap.delete(path);
     const localSet = new Set(localPaths.filter((path) => !unsafeSet.has(path)));
 
     const tombstones = await readTombstones(client, config.prefix);
-    if (tombstones.size > 0) {
-      try {
-        await pruneTombstones(client, config.prefix, this.now(), TOMBSTONE_MAX_AGE_MS);
-      } catch {
-        /* pruning is best-effort */
-      }
-    }
 
-    // Classify.
     const localInfo = new Map<string, { state: LocalState; fp?: string }>();
     const remoteInfo = new Map<string, { state: RemoteState; fp?: string; etag?: string; size?: number }>();
     const paths = new Set<string>([
@@ -195,6 +189,35 @@ export class SyncEngine {
         item = { path, action: "conflict", reason: "Remote deletion recorded", conflictMode: "local-only" };
       }
       plans.push(item);
+    }
+
+    return { plans, localInfo, remoteInfo, remoteMap, tombstones, unsafeSkips };
+  }
+
+  private async run(): Promise<SyncResult> {
+    const { adapter, client, config, deviceId } = this.deps;
+    const skipped: SkipInfo[] = [];
+    const note = (skips: SkipInfo[]) => {
+      if (skips.length === 0) return;
+      skipped.push(...skips);
+      this.deps.onSkip?.(skips);
+    };
+
+    await this.prepareJournal();
+    if (Object.keys(this.journal.conflicts).length > 0) {
+      return { success: false, conflicts: await this.describeConflicts(), skipped };
+    }
+
+    const c = await this.classify();
+    const { plans, localInfo, remoteInfo, remoteMap, tombstones } = c;
+    note(c.unsafeSkips);
+
+    if (tombstones.size > 0) {
+      try {
+        await pruneTombstones(client, config.prefix, this.now(), TOMBSTONE_MAX_AGE_MS);
+      } catch {
+        /* pruning is best-effort */
+      }
     }
 
     const byAction = (action: SyncAction) => plans.filter((p) => p.action === action);
@@ -252,12 +275,7 @@ export class SyncEngine {
           detectedAt: this.now(),
         };
         this.journal.conflicts[item.path] = record;
-        conflicts.push({
-          path: item.path,
-          mode: "both",
-          ours: await this.readLocalText(item.path),
-          theirs: await this.readRemoteText(record.remoteKey),
-        });
+        conflicts.push(await this.buildConflict(item.path, "both", localInfo, remoteInfo));
       }
       tick();
     }
@@ -292,16 +310,70 @@ export class SyncEngine {
         detectedAt: this.now(),
       };
       this.journal.conflicts[item.path] = record;
-      conflicts.push({
-        path: item.path,
-        mode,
-        ours: mode === "remote-only" ? "" : await this.readLocalText(item.path),
-        theirs: mode === "local-only" ? "" : await this.readRemoteText(record.remoteKey),
-      });
+      conflicts.push(await this.buildConflict(item.path, mode, localInfo, remoteInfo));
     }
 
     await this.deps.journal.save(this.journal);
     return { success: conflicts.length === 0, conflicts, skipped };
+  }
+
+  /** A write-free description of what a sync would do. */
+  async preview(): Promise<PreviewResult> {
+    await this.prepareJournal();
+    const base: PreviewResult = {
+      uploads: { count: 0, bytes: 0 },
+      downloads: { count: 0, bytes: 0 },
+      remoteDeletes: [],
+      localDeletes: [],
+      conflicts: [],
+      skipped: [],
+    };
+    if (Object.keys(this.journal.conflicts).length > 0) {
+      return { ...base, conflicts: await this.describeConflicts() };
+    }
+
+    const c = await this.classify();
+    const pick = (action: SyncAction) => c.plans.filter((p) => p.action === action);
+
+    let uploadBytes = 0;
+    for (const item of pick("upload")) {
+      uploadBytes += (await this.deps.adapter.stat(item.path))?.size ?? 0;
+    }
+    let downloadBytes = 0;
+    for (const item of pick("download")) {
+      downloadBytes += c.remoteMap.get(item.path)?.size ?? 0;
+    }
+
+    const conflicts: ConflictFile[] = [];
+    for (const item of pick("conflict")) {
+      conflicts.push(
+        await this.buildConflict(item.path, item.conflictMode ?? "both", c.localInfo, c.remoteInfo)
+      );
+    }
+
+    return {
+      uploads: { count: pick("upload").length, bytes: uploadBytes },
+      downloads: { count: pick("download").length, bytes: downloadBytes },
+      remoteDeletes: pick("delete-remote").map((p) => p.path),
+      localDeletes: pick("delete-local").map((p) => p.path),
+      conflicts,
+      skipped: c.unsafeSkips,
+    };
+  }
+
+  private async buildConflict(
+    path: string,
+    mode: ConflictMode,
+    _localInfo: Map<string, { fp?: string }>,
+    _remoteInfo: Map<string, { fp?: string; etag?: string }>
+  ): Promise<ConflictFile> {
+    const remoteKey = joinPrefix(this.deps.config.prefix, path);
+    return {
+      path,
+      mode,
+      ours: mode === "remote-only" ? "" : await this.readLocalText(path),
+      theirs: mode === "local-only" ? "" : await this.readRemoteText(remoteKey),
+    };
   }
 
   // ── Classification ───────────────────────────────────────────────────────

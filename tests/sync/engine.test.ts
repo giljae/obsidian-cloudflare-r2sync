@@ -265,3 +265,32 @@ describe("SyncEngine — skip reasons and progress", () => {
     expect(seen.at(-1)).toEqual([3, 3]);
   });
 });
+
+describe("SyncEngine — preview", () => {
+  it("computes counts and writes nothing", async () => {
+    const a = new MemoryAdapter();
+    await a.write("new.md", "hello");
+    const r2 = new FakeR2();
+    r2.seed("vault/remote.md", "r");
+    const { engine, journal } = makeEngine(a, r2);
+    const before = [...r2.objects.keys()].sort();
+    const preview = await engine.preview();
+    expect(preview.uploads.count).toBe(1);
+    expect(preview.downloads.count).toBe(1);
+    expect([...r2.objects.keys()].sort()).toEqual(before);
+    expect(await a.exists("remote.md")).toBe(false);
+    expect(await journal.load()).toBeNull();
+  });
+
+  it("reports conflicts without writing", async () => {
+    const a = new MemoryAdapter();
+    await a.write("a.md", "local");
+    const r2 = new FakeR2();
+    r2.seed("vault/a.md", "remote");
+    const { engine } = makeEngine(a, r2);
+    const preview = await engine.preview();
+    expect(preview.conflicts).toHaveLength(1);
+    expect(await a.read("a.md")).toBe("local");
+    expect(new TextDecoder().decode(r2.get("vault/a.md")!.bytes)).toBe("remote");
+  });
+});
