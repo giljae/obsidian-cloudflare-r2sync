@@ -321,3 +321,17 @@ describe("SyncEngine — conflict detail", () => {
     expect(res.conflicts[0].binary).toBe(false);
   });
 });
+
+describe("SyncEngine — preview failure", () => {
+  it("returns an error instead of throwing", async () => {
+    const a = new MemoryAdapter();
+    const r2 = new FakeR2();
+    (r2 as unknown as { listAll: () => Promise<never> }).listAll = async () => {
+      throw new Error("network down");
+    };
+    const { engine } = makeEngine(a, r2);
+    const preview = await engine.preview();
+    expect(preview.error).toMatch(/network down/);
+    expect(preview.uploads.count).toBe(0);
+  });
+});

@@ -179,6 +179,7 @@ export interface PreviewResult {
   localDeletes: string[];
   conflicts: ConflictFile[];
   skipped: SkipInfo[];
+  error?: string;
 }
 
 export interface SyncResult {

@@ -325,6 +325,10 @@ export default class CloudflareR2SyncPlugin extends Plugin {
     const journal = (await this.journalStore?.load()) ?? null;
     if (!isFirstSync(journal)) return true;
     const preview = await this.engine.preview();
+    if (preview.error) {
+      new Notice(`Cloudflare R2 Sync: ${preview.error}`);
+      return false;
+    }
     return new Promise<boolean>((resolve) => {
       let confirmed = false;
       const modal = new PreviewModal(this.app, preview, () => {

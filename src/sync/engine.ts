@@ -322,7 +322,6 @@ export class SyncEngine {
 
   /** A write-free description of what a sync would do. */
   async preview(): Promise<PreviewResult> {
-    await this.prepareJournal();
     const base: PreviewResult = {
       uploads: { count: 0, bytes: 0 },
       downloads: { count: 0, bytes: 0 },
@@ -331,37 +330,42 @@ export class SyncEngine {
       conflicts: [],
       skipped: [],
     };
-    if (Object.keys(this.journal.conflicts).length > 0) {
-      return { ...base, conflicts: await this.describeConflicts() };
-    }
+    try {
+      await this.prepareJournal();
+      if (Object.keys(this.journal.conflicts).length > 0) {
+        return { ...base, conflicts: await this.describeConflicts() };
+      }
 
-    const c = await this.classify();
-    const pick = (action: SyncAction) => c.plans.filter((p) => p.action === action);
+      const c = await this.classify();
+      const pick = (action: SyncAction) => c.plans.filter((p) => p.action === action);
 
-    let uploadBytes = 0;
-    for (const item of pick("upload")) {
-      uploadBytes += (await this.deps.adapter.stat(item.path))?.size ?? 0;
-    }
-    let downloadBytes = 0;
-    for (const item of pick("download")) {
-      downloadBytes += c.remoteMap.get(item.path)?.size ?? 0;
-    }
+      let uploadBytes = 0;
+      for (const item of pick("upload")) {
+        uploadBytes += (await this.deps.adapter.stat(item.path))?.size ?? 0;
+      }
+      let downloadBytes = 0;
+      for (const item of pick("download")) {
+        downloadBytes += c.remoteMap.get(item.path)?.size ?? 0;
+      }
 
-    const conflicts: ConflictFile[] = [];
-    for (const item of pick("conflict")) {
-      conflicts.push(
-        await this.buildConflict(item.path, item.conflictMode ?? "both")
-      );
-    }
+      const conflicts: ConflictFile[] = [];
+      for (const item of pick("conflict")) {
+        conflicts.push(
+          await this.buildConflict(item.path, item.conflictMode ?? "both")
+        );
+      }
 
-    return {
-      uploads: { count: pick("upload").length, bytes: uploadBytes },
-      downloads: { count: pick("download").length, bytes: downloadBytes },
-      remoteDeletes: pick("delete-remote").map((p) => p.path),
-      localDeletes: pick("delete-local").map((p) => p.path),
-      conflicts,
-      skipped: c.unsafeSkips,
-    };
+      return {
+        uploads: { count: pick("upload").length, bytes: uploadBytes },
+        downloads: { count: pick("download").length, bytes: downloadBytes },
+        remoteDeletes: pick("delete-remote").map((p) => p.path),
+        localDeletes: pick("delete-local").map((p) => p.path),
+        conflicts,
+        skipped: c.unsafeSkips,
+      };
+    } catch (err) {
+      return { ...base, error: err instanceof Error ? err.message : String(err) };
+    }
   }
 
   private async buildConflict(path: string, mode: ConflictMode): Promise<ConflictFile> {
