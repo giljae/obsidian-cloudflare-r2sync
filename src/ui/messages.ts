@@ -13,17 +13,17 @@ export function formatMessage(
 }
 
 export const MESSAGES = {
-  pluginName: "Cloudflare R2 Sync",
-  notConnected: "Cloudflare R2 Sync: not connected. Open settings to set it up.",
+  pluginName: "Cloudflare R2 Vault Sync",
+  notConnected: "Cloudflare R2 Vault Sync: not connected. Open settings to set it up.",
   connectedTo: "Connected to {bucket}.",
-  testFailed: "Cloudflare R2 Sync: {reason}",
+  testFailed: "Cloudflare R2 Vault Sync: {reason}",
   disconnected: "Disconnected from Cloudflare R2.",
-  skipping: "Cloudflare R2 Sync: skipped {count} path(s).",
-  setupGuideTitle: "Set up Cloudflare R2 Sync",
+  skipping: "Cloudflare R2 Vault Sync: skipped {count} path(s).",
+  setupGuideTitle: "Set up Cloudflare R2 Vault Sync",
   previewTitle: "First sync",
   previewConfirm: "Sync now",
   previewCancel: "Cancel",
-  statusTitle: "Cloudflare R2 Sync — status",
+  statusTitle: "Cloudflare R2 Vault Sync — status",
   statusNoErrors: "No errors recorded.",
   retry: "Retry",
 } as const;

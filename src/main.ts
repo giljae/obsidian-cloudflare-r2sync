@@ -91,7 +91,7 @@ export default class CloudflareR2SyncPlugin extends Plugin {
     this.statusBar = new StatusBarItem(this);
     this.statusBar.onClick(() => void this.triggerManualSync());
 
-    this.ribbonEl = this.addRibbonIcon("cloud", "Cloudflare R2 Sync: sync now", () =>
+    this.ribbonEl = this.addRibbonIcon("cloud", "Cloudflare R2 Vault Sync: sync now", () =>
       void this.triggerManualSync()
     );
     this.ribbonEl.addClass("cloudflare-r2-sync-ribbon");
@@ -294,7 +294,7 @@ export default class CloudflareR2SyncPlugin extends Plugin {
       new Notice(`Connected to ${this.settings.bucket}.`);
     } catch (err) {
       this.settings.verified = false;
-      new Notice(`Cloudflare R2 Sync: ${classifyR2Error(err)}`);
+      new Notice(`Cloudflare R2 Vault Sync: ${classifyR2Error(err)}`);
     }
     await this.saveSettings();
     this.settingsTab?.update();
@@ -303,9 +303,9 @@ export default class CloudflareR2SyncPlugin extends Plugin {
   async testWriteAccess(): Promise<void> {
     try {
       await probeWriteAccess(this.makeClient(), this.settings.prefix);
-      new Notice("Cloudflare R2 Sync: write access OK.");
+      new Notice("Cloudflare R2 Vault Sync: write access OK.");
     } catch (err) {
-      new Notice(`Cloudflare R2 Sync: write failed — ${classifyR2Error(err)}`);
+      new Notice(`Cloudflare R2 Vault Sync: write failed — ${classifyR2Error(err)}`);
     }
   }
 
@@ -395,8 +395,8 @@ export default class CloudflareR2SyncPlugin extends Plugin {
     }
     const preview = await this.withTimeout(this.engine.preview(), 120_000, "preview");
     if (!preview || preview.error) {
-      if (!preview) new Notice("Cloudflare R2 Sync: the preview timed out. Check your connection and try again.");
-      else new Notice(`Cloudflare R2 Sync: ${preview.error}`);
+      if (!preview) new Notice("Cloudflare R2 Vault Sync: the preview timed out. Check your connection and try again.");
+      else new Notice(`Cloudflare R2 Vault Sync: ${preview.error}`);
       return false;
     }
     return new Promise<boolean>((resolve) => {
@@ -417,13 +417,13 @@ export default class CloudflareR2SyncPlugin extends Plugin {
     try {
       this.ensureEngine();
       if (!this.syncQueue) {
-        new Notice("Cloudflare R2 Sync: not connected. Open settings to set it up.");
+        new Notice("Cloudflare R2 Vault Sync: not connected. Open settings to set it up.");
         return;
       }
       await this.runFullSync();
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
-      new Notice(`Cloudflare R2 Sync: ${message}`);
+      new Notice(`Cloudflare R2 Vault Sync: ${message}`);
     }
   }
 
@@ -481,6 +481,6 @@ export default class CloudflareR2SyncPlugin extends Plugin {
     if (fresh.length === 0) return;
     for (const s of fresh) this.warnedUnsafe.add(s.path);
     const names = fresh.slice(0, 5).map((s) => s.path).join(", ");
-    new Notice(`Cloudflare R2 Sync: skipped ${fresh.length} path(s): ${names}`);
+    new Notice(`Cloudflare R2 Vault Sync: skipped ${fresh.length} path(s): ${names}`);
   }
 }

@@ -35,7 +35,7 @@ export class SetupGuideModal extends Modal {
   onOpen(): void {
     const { contentEl } = this;
     contentEl.empty();
-    contentEl.createEl("h3", { text: "Set up Cloudflare R2 Sync" });
+    contentEl.createEl("h3", { text: "Set up Cloudflare R2 Vault Sync" });
 
     for (const step of SETUP_STEPS) {
       const div = contentEl.createDiv({ cls: "cloudflare-r2-sync-setup-step" });

@@ -1,4 +1,4 @@
-# Setting up Cloudflare R2 Sync
+# Setting up Cloudflare R2 Vault Sync
 
 The plugin shows these steps in-app the first time it runs.
 
@@ -20,6 +20,6 @@ once.
 
 ## 4. Connect
 Paste the **Account ID**, **bucket**, **prefix**, and keys into
-**Settings → Cloudflare R2 Sync**, then press **Test connection**. When it says
+**Settings → Cloudflare R2 Vault Sync**, then press **Test connection**. When it says
 `Connected to <bucket>`, sync once — you will see a preview of what will happen
 before anything is written.

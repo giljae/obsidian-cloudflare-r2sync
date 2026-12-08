@@ -1,8 +1,8 @@
-# Cloudflare R2 Sync — Design
+# Cloudflare R2 Vault Sync — Design
 
 - **Date:** 2026-12-08
 - **Status:** Draft, awaiting human approval
-- **Name (confirmed):** display name **"Cloudflare R2 Sync"**; plugin id
+- **Name (confirmed):** display name **"Cloudflare R2 Vault Sync"**; plugin id
   **`cloudflare-r2-sync`**; source repo **`obsidian-cloudflare-r2sync`**.
 - **README language (confirmed):** English.
 - **Lineage:** a **new plugin written from scratch**, sibling to
@@ -137,7 +137,7 @@ hashes**, using mtime only as a hint. Three ways to build it were weighed:
 - Direct borrow from the field: **base journal**, **content hashes over
   mtime**, **ETag as a cheap token**, **edit↔delete asymmetry is always a
   conflict**, and the LiveSync rule *"when in doubt, ask the user."*
-- Display name **"Cloudflare R2 Sync"**, source repo
+- Display name **"Cloudflare R2 Vault Sync"**, source repo
   **`obsidian-cloudflare-r2sync`**.
 - README in **English**.
 

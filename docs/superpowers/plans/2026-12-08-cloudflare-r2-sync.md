@@ -1,4 +1,4 @@
-# Cloudflare R2 Sync Implementation Plan
+# Cloudflare R2 Vault Sync Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - Obsidian **1.13.0+**; `manifest.json` `isDesktopOnly: false`.
-- Plugin id **`cloudflare-r2-sync`**; display name **`Cloudflare R2 Sync`**; repo `obsidian-cloudflare-r2sync`.
+- Plugin id **`cloudflare-r2-sync`**; display name **`Cloudflare R2 Vault Sync`**; repo `obsidian-cloudflare-r2sync`.
 - All network I/O goes through Obsidian's `requestUrl` (`throw: false`). Never `fetch`/`XMLHttpRequest`.
 - Filesystem access only through `DataAdapter`. No `require('fs')`, no Node globals at runtime.
 - Credentials live only in `data.json`; the Secret Access Key is **never** uploaded. The plugin's own `data.json` and `journal.json` are always excluded from sync.
@@ -165,7 +165,7 @@ export default defineConfig({
 ```json
 {
   "id": "cloudflare-r2-sync",
-  "name": "Cloudflare R2 Sync",
+  "name": "Cloudflare R2 Vault Sync",
   "version": "0.1.0",
   "minAppVersion": "1.13.0",
   "description": "Sync your vault across desktop and mobile through a private Cloudflare R2 bucket you choose.",

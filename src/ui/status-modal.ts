@@ -31,7 +31,7 @@ export class StatusModal extends Modal {
   onOpen(): void {
     const { contentEl } = this;
     contentEl.empty();
-    contentEl.createEl("h3", { text: "Cloudflare R2 Sync — status" });
+    contentEl.createEl("h3", { text: "Cloudflare R2 Vault Sync — status" });
     for (const line of statusLines(this.settings, this.skips)) {
       contentEl.createEl("p", { text: line });
     }

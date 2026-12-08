@@ -1,5 +1,5 @@
 export const PLUGIN_ID = "cloudflare-r2-sync";
-export const PLUGIN_NAME = "Cloudflare R2 Sync";
+export const PLUGIN_NAME = "Cloudflare R2 Vault Sync";
 
 /** Reserved remote key prefix; never treated as a vault file. */
 export const RESERVED_DIR = ".r2sync";

@@ -1,4 +1,4 @@
-# Cloudflare R2 Sync
+# Cloudflare R2 Vault Sync
 
 **Sync your Obsidian vault across all your devices through a Cloudflare R2 bucket
 you own.** No subscription, no server, no account with us — just your notes in
@@ -14,7 +14,7 @@ built for vaults with lots of attachments.
 
 ## Is this for you?
 
-Use Cloudflare R2 Sync if you want:
+Use Cloudflare R2 Vault Sync if you want:
 
 - to keep your vault in **your own storage** without paying for a sync service;
 - to sync **images, PDFs and audio** without hitting a repository size limit;
@@ -49,14 +49,14 @@ Write** permission and scope it to your bucket. Copy the **Access Key ID** and t
 ### 3. Install the plugin
 
 - **Community plugins:** *Settings → Community plugins → Browse*, search for
-  **Cloudflare R2 Sync**, install and enable.
+  **Cloudflare R2 Vault Sync**, install and enable.
 - **BRAT:** add this repository's URL in BRAT settings.
 - **Manual:** copy `main.js`, `manifest.json` and `styles.css` from the latest
   release into `<vault>/.obsidian/plugins/cloudflare-r2-sync/`, then enable it.
 
 ### 4. Connect
 
-Open **Settings → Cloudflare R2 Sync** and fill in:
+Open **Settings → Cloudflare R2 Vault Sync** and fill in:
 
 | Field | Where it comes from |
 |---|---|
@@ -134,7 +134,7 @@ restart.
 
 ### When things go wrong
 
-Every failure is kept in **Settings → Cloudflare R2 Sync → Show status** (or the
+Every failure is kept in **Settings → Cloudflare R2 Vault Sync → Show status** (or the
 command **Show sync status**): the last sync time, the last error, and any files
 that were skipped. **Retry** runs a sync again. Transient network hiccups and
 server errors are retried automatically.

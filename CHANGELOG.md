@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.2
+
+- Renamed the plugin to **Cloudflare R2 Vault Sync** (the display name
+  "Cloudflare R2 Sync" was already used by another community plugin). The plugin
+  **id `cloudflare-r2-sync` is unchanged**, so existing settings and installations
+  keep working.
+
 ## 0.2.1
 
 Fixes found while testing against a real R2 bucket:

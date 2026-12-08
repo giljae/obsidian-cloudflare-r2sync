@@ -1,4 +1,4 @@
-# Cloudflare R2 Sync — manual end-to-end checklist
+# Cloudflare R2 Vault Sync — manual end-to-end checklist
 
 Run after every release candidate, on desktop first, then on a mobile device.
 Prerequisites: an R2 bucket, an R2 API token with **Object Read & Write**, and

@@ -1,4 +1,4 @@
-# Cloudflare R2 Sync — Product Hardening (0.2.0) Design
+# Cloudflare R2 Vault Sync — Product Hardening (0.2.0) Design
 
 - **Date:** 2026-12-08
 - **Status:** Draft, awaiting human approval
@@ -152,7 +152,7 @@ from the **Setup guide** button afterwards.
 
 - Persist `lastError: string` and `lastErrorAt: number` alongside
   `lastSyncTime`.
-- Add a **Sync status** modal (command palette **Cloudflare R2 Sync: Show sync
+- Add a **Sync status** modal (command palette **Cloudflare R2 Vault Sync: Show sync
   status**, and a settings row) showing: last sync time, last result, the last
   error with its friendly explanation, the skipped paths with reasons, and a
   **Retry** button.
