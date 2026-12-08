@@ -9,19 +9,19 @@ export interface SetupStep {
 export const SETUP_STEPS: SetupStep[] = [
   {
     title: "1. Create a bucket",
-    body: "In the Cloudflare dashboard, open R2 and create a bucket. The free tier is plenty for notes and attachments.",
+    body: "In the Cloudflare dashboard, open the R2 object storage page and create a bucket. The free tier is plenty for notes and attachments.",
   },
   {
     title: "2. Create an R2 API token",
-    body: "R2 → API → Manage API tokens → Create API token. Give it Object Read & Write and scope it to your bucket. Use an R2 API token here — not an Account API token.",
+    body: "R2 → Overview → Account Details → Manage API Tokens → Create Account API token (or Create User API token). Under Permissions choose Object Read & Write and scope it to your bucket. Use an R2 API token — not a general Cloudflare API token.",
   },
   {
     title: "3. Copy the keys",
-    body: "Copy the Access Key ID and the Secret Access Key. The secret is shown only once.",
+    body: "Copy the Access Key ID and the Secret Access Key from the token you just created. The Secret Access Key is shown only once.",
   },
   {
     title: "4. Connect",
-    body: "Paste the Account ID, bucket, prefix and keys into the settings, then press Test connection.",
+    body: "Paste the Account ID (R2 overview → Account Details), the bucket name, a prefix, and the two keys into the settings, set Region to auto, then press Test connection.",
   },
 ];
 

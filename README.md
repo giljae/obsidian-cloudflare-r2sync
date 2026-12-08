@@ -37,13 +37,14 @@ attachments.
 
 ### 2. Create an R2 API token
 
-Open **R2 → API → Manage API tokens → Create API token**. Give it **Object Read
-& Write** permission and scope it to your bucket. Copy the **Access Key ID** and
-the **Secret Access Key** — the secret is shown only once.
+Open **R2 → Overview → Account Details → Manage API Tokens**, then **Create
+Account API token** (or **Create User API token**). Give it **Object Read &
+Write** permission and scope it to your bucket. Copy the **Access Key ID** and the
+**Secret Access Key** — the secret is shown only once.
 
-> ⚠️ Use an **R2 API token**, not an **Account API token**. This is the most
-> common mistake. (Inside Obsidian, the plugin's **Setup guide** walks you
-> through this with the same wording.)
+> ⚠️ Use an **R2 API token**. A general **Cloudflare API token** (from *My
+> Profile → API Tokens*) is not accepted by R2. Inside Obsidian, the plugin's
+> **Setup guide** walks you through this with the same wording.
 
 ### 3. Install the plugin
 
@@ -59,11 +60,11 @@ Open **Settings → Cloudflare R2 Sync** and fill in:
 
 | Field | Where it comes from |
 |---|---|
-| **Account ID** | Shown in the R2 overview, or in your endpoint URL |
+| **Account ID** | R2 overview → Account Details |
 | **Bucket** | The bucket you created (`my-notes`) |
-| **Prefix** | A folder inside the bucket for this vault (defaults to the vault name) |
-| **Access Key ID** | From the R2 API token |
-| **Secret Access Key** | From the R2 API token |
+| **Prefix** | A folder inside the bucket for this vault (S3 "prefix"; defaults to the vault name) |
+| **Access Key ID** | From the R2 API token (R2 → Manage API Tokens) |
+| **Secret Access Key** | From the same R2 API token |
 | **Region** | `auto` |
 
 Press **Test connection**. When it says `Connected to my-notes`, you are set.

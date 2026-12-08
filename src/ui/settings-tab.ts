@@ -72,7 +72,7 @@ export class CloudflareR2SyncSettingsTab extends PluginSettingTab {
     const fields: SettingDefinitionItem[] = [
       {
         name: "Account ID",
-        desc: "Cloudflare account id; the endpoint is <account>.r2.cloudflarestorage.com.",
+        desc: "Cloudflare Account ID — R2 overview → Account Details. The endpoint is <account>.r2.cloudflarestorage.com.",
         control: { type: "text", key: "accountId", placeholder: "e.g. 1a2b3c…" },
       },
       {
@@ -82,17 +82,17 @@ export class CloudflareR2SyncSettingsTab extends PluginSettingTab {
       },
       {
         name: "Prefix",
-        desc: "Folder inside the bucket reserved for this vault. Defaults to the vault name.",
+        desc: "Folder inside the bucket reserved for this vault (the S3 prefix). Defaults to the vault name.",
         control: { type: "text", key: "prefix" },
       },
       {
         name: "Access Key ID",
-        desc: "From an R2 API token with Object Read & Write.",
+        desc: "From an R2 API token (R2 → Manage API Tokens), not a general Cloudflare API token.",
         control: { type: "text", key: "accessKeyId" },
       },
       {
         name: "Secret Access Key",
-        desc: "Stored only on this device; never uploaded.",
+        desc: "From the same R2 token; shown only once, stored only on this device.",
         control: { type: "secret", key: "secretAccessKey" },
       },
       {

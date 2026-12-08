@@ -8,3 +8,10 @@ describe("SETUP_STEPS", () => {
     expect(SETUP_STEPS[1].body).toMatch(/Account API token/);
   });
 });
+
+describe("SETUP_STEPS — Cloudflare wording", () => {
+  it("names the R2 token flow and warns about Cloudflare API tokens", () => {
+    expect(SETUP_STEPS[1].body).toMatch(/Manage API Tokens/);
+    expect(SETUP_STEPS.some((s) => /general Cloudflare API token/i.test(s.body))).toBe(true);
+  });
+});
