@@ -14,6 +14,8 @@ export interface SettingsTabHost {
   disconnect?(): void;
   triggerManualSync?(): void;
   openSetupGuide?(): void;
+  destinationHint?(): string | null;
+  showStatus?(): void;
 }
 
 export function connectionStatusLabel(settings: PluginSettings): string {
@@ -110,9 +112,12 @@ export class CloudflareR2SyncSettingsTab extends PluginSettingTab {
       },
     ];
 
+    const top: SettingDefinitionItem[] = [connection, ...fields];
+    const hint = this.host.destinationHint?.();
+    if (hint) top.push({ name: "Destination changed", desc: hint });
+
     return [
-      connection,
-      ...fields,
+      ...top,
       {
         type: "group",
         heading: "Sync schedule",
@@ -144,6 +149,15 @@ export class CloudflareR2SyncSettingsTab extends PluginSettingTab {
             render: (setting) => {
               setting.addButton((button) =>
                 button.setButtonText("Sync now").onClick(() => this.host.triggerManualSync?.())
+              );
+            },
+          },
+          {
+            name: "Sync status",
+            desc: "Show the last sync, the last error, and any skipped files.",
+            render: (setting) => {
+              setting.addButton((button) =>
+                button.setButtonText("Show status").onClick(() => this.host.showStatus?.())
               );
             },
           },

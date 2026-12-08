@@ -1,17 +1,20 @@
 import { Notice, Plugin, TFile, TFolder } from "obsidian";
 import type { TAbstractFile } from "obsidian";
-import { DEFAULT_SETTINGS, type ConflictFile, type PluginSettings, type SkipInfo, type SyncResult, type SyncStatus } from "./types";
+import { DEFAULT_SETTINGS, type ConflictFile, type Journal, type PluginSettings, type SkipInfo, type SyncResult, type SyncStatus } from "./types";
 import { JOURNAL_FILENAME, PLUGIN_ID } from "./constants";
 import { R2Client } from "./r2/client";
 import { createObsidianRequest } from "./r2/http";
 import { classifyR2Error } from "./r2/errors";
 import { joinPrefix } from "./r2/endpoint";
-import { JournalStore } from "./sync/journal";
+import { JournalStore, destinationFingerprint } from "./sync/journal";
 import { SyncEngine, type ConflictResolution } from "./sync/engine";
 import { SyncQueue } from "./sync/queue";
 import { StatusBarItem } from "./ui/status-bar";
-import { CloudflareR2SyncSettingsTab } from "./ui/settings-tab";
+import { CloudflareR2SyncSettingsTab, destinationChangedHint } from "./ui/settings-tab";
 import { ConflictModal } from "./ui/conflict-modal";
+import { SetupGuideModal } from "./ui/setup-guide-modal";
+import { PreviewModal } from "./ui/preview-modal";
+import { StatusModal } from "./ui/status-modal";
 import { defaultExcludePatterns, isExcluded } from "./util/exclude";
 import { vaultNameToPrefix } from "./util/vault-name";
 
@@ -23,6 +26,16 @@ export function connectionReady(settings: PluginSettings): boolean {
 
 export function collectSyncableFiles(files: string[], patterns: string[]): string[] {
   return files.filter((path) => !isExcluded(path, patterns));
+}
+
+/** Show the setup guide only when nothing has been configured yet. */
+export function shouldShowSetupGuide(settings: PluginSettings): boolean {
+  return !settings.setupGuideSeen && !connectionReady(settings);
+}
+
+/** The first sync against a destination has no base yet. */
+export function isFirstSync(journal: Journal | null): boolean {
+  return journal === null || Object.keys(journal.files).length === 0;
 }
 
 function newDeviceId(): string {
@@ -37,7 +50,11 @@ export default class CloudflareR2SyncPlugin extends Plugin {
   private engine: SyncEngine | null = null;
   private syncQueue: SyncQueue | null = null;
   private settingsTab: CloudflareR2SyncSettingsTab | null = null;
+  private journalStore: JournalStore | null = null;
+  private journalDestination: string | null = null;
+  private destinationFp: string | null = null;
   private warnedUnsafe = new Set<string>();
+  private lastSkipped: SkipInfo[] = [];
   private lastSyncResult: SyncResult = { success: true, conflicts: [], skipped: [] };
 
   async onload(): Promise<void> {
@@ -54,9 +71,16 @@ export default class CloudflareR2SyncPlugin extends Plugin {
     this.settingsTab = new CloudflareR2SyncSettingsTab(this.app, this);
     this.addSettingTab(this.settingsTab);
     this.addCommand({ id: "sync-now", name: "Sync vault now", callback: () => void this.triggerManualSync() });
+    this.addCommand({ id: "sync-status", name: "Show sync status", callback: () => this.showStatus() });
 
     this.registerVaultEvents();
     this.registerFocusSync();
+
+    if (shouldShowSetupGuide(this.settings)) {
+      this.settings.setupGuideSeen = true;
+      await this.saveSettings();
+      new SetupGuideModal(this.app).open();
+    }
 
     if (connectionReady(this.settings)) this.bootSyncEngine();
 
@@ -149,21 +173,26 @@ export default class CloudflareR2SyncPlugin extends Plugin {
     if (!connectionReady(this.settings)) return;
     this.syncQueue?.stop();
 
+    this.journalStore = new JournalStore(this.app.vault.adapter, this.journalPath());
     this.engine = new SyncEngine({
       adapter: this.app.vault.adapter,
       client: this.makeClient(),
-      journal: new JournalStore(this.app.vault.adapter, this.journalPath()),
+      journal: this.journalStore,
       config: this.makeConfig(),
       deviceId: this.settings.deviceId,
       excludePatterns: this.excludePatterns(),
       maxUploadBytes: this.settings.maxUploadBytes,
-      onSkip: (paths) => this.notifySkipped(paths),
+      onSkip: (skips) => this.notifySkipped(skips),
+      onProgress: (done, total) => {
+        if (total > 0) this.setStatus("pushing", `Syncing ${done}/${total}`);
+      },
     });
 
     this.syncQueue = new SyncQueue(
       async (changed) => {
         const result = await this.engine!.sync(changed);
         this.lastSyncResult = result;
+        this.lastSkipped = result.skipped;
         if (result.conflicts.length > 0) this.showConflictModal(result.conflicts);
         return result;
       },
@@ -173,12 +202,38 @@ export default class CloudflareR2SyncPlugin extends Plugin {
           this.setStatus(status, detail);
           if (status === "idle") {
             this.settings.lastSyncTime = Date.now();
+            this.settings.lastError = "";
+            this.settings.lastErrorAt = 0;
+            void this.saveSettings();
+            void this.refreshDestinationState();
+          } else if (status === "error") {
+            this.settings.lastError = detail ?? "Sync failed";
+            this.settings.lastErrorAt = Date.now();
             void this.saveSettings();
           }
         },
       }
     );
     this.restartPeriodicSync();
+    void this.refreshDestinationState();
+  }
+
+  private async refreshDestinationState(): Promise<void> {
+    this.journalDestination = (await this.journalStore?.load())?.destination ?? null;
+    this.destinationFp = await destinationFingerprint(this.makeConfig());
+    this.settingsTab?.update();
+  }
+
+  /** A warning shown in settings when the bucket/prefix changed since the base. */
+  destinationHint(): string | null {
+    if (!this.destinationFp) return null;
+    return destinationChangedHint(this.settings, this.journalDestination, this.destinationFp)
+      ? "This bucket or prefix differs from your last sync; the next sync starts a fresh base. Nothing is overwritten."
+      : null;
+  }
+
+  showStatus(): void {
+    new StatusModal(this.app, this.settings, this.lastSkipped, () => void this.triggerManualSync()).open();
   }
 
   restartPeriodicSync(): void {
@@ -253,10 +308,35 @@ export default class CloudflareR2SyncPlugin extends Plugin {
   }
 
   private async runFullSync(): Promise<SyncResult> {
-    if (!this.syncQueue) return { success: false, conflicts: [], skipped: [], error: "not connected" };
+    if (!this.syncQueue || !this.engine) {
+      return { success: false, conflicts: [], skipped: [], error: "not connected" };
+    }
+    if (!(await this.confirmFirstSync())) {
+      return { success: false, conflicts: [], skipped: [], error: "cancelled" };
+    }
     for (const path of this.syncableFiles()) this.syncQueue.enqueue(path);
     await this.syncQueue.flushNow();
     return this.lastSyncResult;
+  }
+
+  /** On the first sync, let the user see and confirm what will happen. */
+  private async confirmFirstSync(): Promise<boolean> {
+    if (!this.engine) return true;
+    const journal = (await this.journalStore?.load()) ?? null;
+    if (!isFirstSync(journal)) return true;
+    const preview = await this.engine.preview();
+    return new Promise<boolean>((resolve) => {
+      let confirmed = false;
+      const modal = new PreviewModal(this.app, preview, () => {
+        confirmed = true;
+      });
+      modal.onClose = () => resolve(confirmed);
+      modal.open();
+    });
+  }
+
+  openSetupGuide(): void {
+    new SetupGuideModal(this.app).open();
   }
 
   async triggerManualSync(): Promise<void> {

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { connectionReady, collectSyncableFiles } from "../src/main";
+import { connectionReady, collectSyncableFiles, shouldShowSetupGuide, isFirstSync } from "../src/main";
 import { DEFAULT_SETTINGS } from "../src/types";
 
 describe("connectionReady", () => {
@@ -15,5 +15,30 @@ describe("connectionReady", () => {
 describe("collectSyncableFiles", () => {
   it("filters excluded paths", () => {
     expect(collectSyncableFiles(["a.md", ".obsidian/app.json"], [".obsidian/*"])).toEqual(["a.md"]);
+  });
+});
+
+describe("shouldShowSetupGuide", () => {
+  it("shows the guide only on the first run without credentials", () => {
+    expect(shouldShowSetupGuide({ ...DEFAULT_SETTINGS, setupGuideSeen: false })).toBe(true);
+    expect(shouldShowSetupGuide({ ...DEFAULT_SETTINGS, setupGuideSeen: true })).toBe(false);
+    expect(
+      shouldShowSetupGuide({ ...DEFAULT_SETTINGS, accountId: "a", bucket: "b", accessKeyId: "k", secretAccessKey: "s" })
+    ).toBe(false);
+  });
+});
+
+describe("isFirstSync", () => {
+  it("recognises the first sync", () => {
+    expect(isFirstSync(null)).toBe(true);
+    expect(isFirstSync({ version: 1, destination: "d", files: {}, conflicts: {} })).toBe(true);
+    expect(
+      isFirstSync({
+        version: 1,
+        destination: "d",
+        files: { "a.md": { fp: "x", etag: "e", size: 1, mtime: 2, device: "d", syncedAt: 3 } },
+        conflicts: {},
+      })
+    ).toBe(false);
   });
 });
