@@ -127,6 +127,8 @@ export class R2Client {
     private readonly retry: RetryOptions = {}
   ) {}
 
+  private lastRequest?: { method: string; url: string };
+
   private async sendWithRetry(req: HttpRequest): Promise<HttpResponse> {
     const attempts = this.retry.retryAttempts ?? RETRY_ATTEMPTS;
     const base = this.retry.retryBaseMs ?? RETRY_BASE_MS;
@@ -164,6 +166,7 @@ export class R2Client {
       region: this.config.region,
       service: DEFAULT_SERVICE,
     });
+    this.lastRequest = { method, url };
     return this.sendWithRetry({
       url,
       method,
@@ -177,10 +180,11 @@ export class R2Client {
     const body = new TextDecoder().decode(res.arrayBuffer);
     const code = match(body, /<Code>([^<]+)<\/Code>/);
     const detail = match(body, /<Message>([\s\S]*?)<\/Message>/);
+    const where = this.lastRequest ? ` on ${this.lastRequest.method} ${this.lastRequest.url}` : "";
     const parts = [`S3 ${res.status}`];
     if (code) parts.push(code);
     if (detail) parts.push(detail);
-    throw new R2Error(parts.join(" "), res.status, code);
+    throw new R2Error(parts.join(" ") + where, res.status, code);
   }
 
   async list(opts: ListOptions = {}): Promise<ListResult> {

@@ -101,3 +101,13 @@ describe("R2Client — error detail", () => {
     await expect(new R2Client(config, request).listAll()).rejects.toThrow(/bad key format/);
   });
 });
+
+describe("R2Client — failing request context", () => {
+  it("names the method and URL in the error", async () => {
+    const { request } = recorder(() => ({
+      status: 403,
+      body: "<Error><Code>SignatureDoesNotMatch</Code><Message>nope</Message></Error>",
+    }));
+    await expect(new R2Client(config, request).listAll("vault/")).rejects.toThrow(/GET .*list-type=2/);
+  });
+});
