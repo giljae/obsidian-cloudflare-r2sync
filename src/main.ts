@@ -5,6 +5,7 @@ import { JOURNAL_FILENAME, PLUGIN_ID } from "./constants";
 import { R2Client } from "./r2/client";
 import { createObsidianRequest } from "./r2/http";
 import { classifyR2Error } from "./r2/errors";
+import { probeWriteAccess } from "./r2/probe";
 import { joinPrefix } from "./r2/endpoint";
 import { JournalStore, destinationFingerprint } from "./sync/journal";
 import { SyncEngine, type ConflictResolution } from "./sync/engine";
@@ -81,6 +82,7 @@ export default class CloudflareR2SyncPlugin extends Plugin {
     this.addSettingTab(this.settingsTab);
     this.addCommand({ id: "sync-now", name: "Sync vault now", callback: () => void this.triggerManualSync() });
     this.addCommand({ id: "sync-status", name: "Show sync status", callback: () => this.showStatus() });
+    this.addCommand({ id: "test-write", name: "Test write access", callback: () => void this.testWriteAccess() });
 
     this.registerVaultEvents();
     this.registerFocusSync();
@@ -268,6 +270,15 @@ export default class CloudflareR2SyncPlugin extends Plugin {
     }
     await this.saveSettings();
     this.settingsTab?.update();
+  }
+
+  async testWriteAccess(): Promise<void> {
+    try {
+      await probeWriteAccess(this.makeClient(), this.settings.prefix);
+      new Notice("Cloudflare R2 Sync: write access OK.");
+    } catch (err) {
+      new Notice(`Cloudflare R2 Sync: write failed — ${classifyR2Error(err)}`);
+    }
   }
 
   async disconnect(): Promise<void> {

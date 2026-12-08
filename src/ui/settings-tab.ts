@@ -11,6 +11,7 @@ export interface SettingsTabHost {
   restartPeriodicSync(): void;
   update(): void;
   testConnection?(): void;
+  testWriteAccess?(): void;
   disconnect?(): void;
   triggerManualSync?(): void;
   openSetupGuide?(): void;
@@ -66,6 +67,9 @@ export class CloudflareR2SyncSettingsTab extends PluginSettingTab {
           button.setButtonText("Test connection").onClick(() => this.host.testConnection?.())
         );
         setting.addButton((button) =>
+          button.setButtonText("Test write access").onClick(() => this.host.testWriteAccess?.())
+        );
+        setting.addButton((button) =>
           button.setButtonText("Setup guide").onClick(() => this.host.openSetupGuide?.())
         );
         if (hasCredentials(s)) {
@@ -102,8 +106,19 @@ export class CloudflareR2SyncSettingsTab extends PluginSettingTab {
       },
       {
         name: "Secret Access Key",
-        desc: "R2 Secret Access Key (from the same token). Click the field: in Obsidian's dialog the ID can be any name you like; paste the Secret Access Key as the value.",
-        control: { type: "secret", key: "secretAccessKey" },
+        desc: "R2 Secret Access Key (from the same token). Paste the value here; it is stored only on this device and never uploaded.",
+        render: (setting) => {
+          setting.addText((text) => {
+            text.inputEl.type = "password";
+            text.setPlaceholder("Paste the Secret Access Key");
+            text.setValue(this.settings.secretAccessKey);
+            text.onChange((value) => {
+              this.settings.secretAccessKey = value.trim();
+              void this.host.saveSettings();
+            });
+            return text;
+          });
+        },
       },
       {
         name: "Region",

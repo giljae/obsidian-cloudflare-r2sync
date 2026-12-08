@@ -79,9 +79,13 @@ describe("CloudflareR2SyncSettingsTab — always editable", () => {
       secretAccessKey: "s",
     };
     const tab = new CloudflareR2SyncSettingsTab({} as App, makeHost(settings));
-    const keys = collectControlKeys(tab.getSettingDefinitions());
+    const defs = tab.getSettingDefinitions();
+    const keys = collectControlKeys(defs);
     expect(keys).toContain("accountId");
-    expect(keys).toContain("secretAccessKey");
+    expect(keys).toContain("accessKeyId");
+    // The Secret Access Key is a masked text field, not a secret-store control.
+    expect(keys).not.toContain("secretAccessKey");
+    expect(defs.some((d) => (d as { name?: string }).name === "Secret Access Key")).toBe(true);
   });
 });
 

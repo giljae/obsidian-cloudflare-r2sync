@@ -21,7 +21,7 @@ export const SETUP_STEPS: SetupStep[] = [
   },
   {
     title: "4. Connect",
-    body: "Paste the Account ID (R2 overview → Account Details), the bucket name and a prefix. Paste the Access Key ID directly. For the Secret Access Key, click the field, create a secret (any name) and paste the key as its value. Set Region to auto, then press Test connection.",
+    body: "Paste the Account ID (R2 overview → Account Details), the bucket name, a prefix, the Access Key ID and the Secret Access Key into the settings, set Region to auto, then press Test connection.",
   },
 ];
 

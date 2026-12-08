@@ -17,7 +17,7 @@ describe("SETUP_STEPS — Cloudflare wording", () => {
 });
 
 describe("SETUP_STEPS — secret dialog guidance", () => {
-  it("tells the user the secret dialog ID can be any name", () => {
-    expect(SETUP_STEPS.some((s) => /any name/i.test(s.body))).toBe(true);
+  it("tells the user to paste both keys", () => {
+    expect(SETUP_STEPS.some((s) => /Secret Access Key/i.test(s.body))).toBe(true);
   });
 });
