@@ -41,3 +41,19 @@ two devices (one may be a second vault folder).
       the bucket.
 - [ ] **Load** — `main.js`, `manifest.json`, `styles.css` load in Obsidian with
       no console errors (desktop and mobile).
+
+## 0.2.0 additions
+- [ ] **Setup guide** opens automatically on the first run with no credentials,
+      once, and from the **Setup guide** button afterwards.
+- [ ] **First-sync preview** shows upload/download/conflict counts; **Cancel**
+      leaves the bucket and vault untouched; **Sync now** proceeds.
+- [ ] **Progress** — the status bar shows `Syncing N/M` during a large first sync.
+- [ ] **Editable settings** — a wrong Secret Key can be fixed without
+      disconnecting.
+- [ ] **Conflict diff** — a text conflict shows changed lines, sizes/times, and
+      **Open file**; a binary conflict shows the binary note, not a blank box.
+- [ ] **Transient failure** — a simulated `5xx`/network drop recovers via retry.
+- [ ] **Status dialog** — **Show sync status** lists the last sync, the last
+      error, and skipped files, and **Retry** runs a sync.
+- [ ] **Destination warning** — changing the bucket/prefix shows the fresh-base
+      warning in settings.
