@@ -38,6 +38,15 @@ export function isFirstSync(journal: Journal | null): boolean {
   return journal === null || Object.keys(journal.files).length === 0;
 }
 
+/**
+ * Resolve a stored secret. Obsidian's declarative `secret` setting stores the
+ * secret's id, not its value; the value lives in `app.secretStorage`. Fall back
+ * to the raw string so a plain stored value still works.
+ */
+export function resolveSecret(stored: string, lookup: (id: string) => string | null): string {
+  return lookup(stored) ?? stored;
+}
+
 function newDeviceId(): string {
   const uuid = globalThis.crypto?.randomUUID?.();
   return uuid ?? `dev-${Math.random().toString(36).slice(2, 10)}`;
@@ -157,12 +166,16 @@ export default class CloudflareR2SyncPlugin extends Plugin {
 
   private makeConfig() {
     const s = this.settings;
+    const secretAccessKey = resolveSecret(
+      s.secretAccessKey,
+      (id) => this.app.secretStorage?.getSecret(id) ?? null
+    );
     return {
       accountId: s.accountId,
       bucket: s.bucket,
       prefix: s.prefix,
       accessKeyId: s.accessKeyId,
-      secretAccessKey: s.secretAccessKey,
+      secretAccessKey,
       region: s.region,
       endpoint: s.endpoint,
       pathStyle: s.pathStyle,

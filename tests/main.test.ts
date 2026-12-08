@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { connectionReady, collectSyncableFiles, shouldShowSetupGuide, isFirstSync } from "../src/main";
+import { connectionReady, collectSyncableFiles, shouldShowSetupGuide, isFirstSync, resolveSecret } from "../src/main";
 import { DEFAULT_SETTINGS } from "../src/types";
 
 describe("connectionReady", () => {
@@ -40,5 +40,12 @@ describe("isFirstSync", () => {
         conflicts: {},
       })
     ).toBe(false);
+  });
+});
+
+describe("resolveSecret", () => {
+  it("prefers the secret-store value and falls back to the raw string", () => {
+    expect(resolveSecret("my-id", (id) => (id === "my-id" ? "the-value" : null))).toBe("the-value");
+    expect(resolveSecret("raw-value", () => null)).toBe("raw-value");
   });
 });

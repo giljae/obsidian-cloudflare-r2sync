@@ -92,7 +92,7 @@ export class CloudflareR2SyncSettingsTab extends PluginSettingTab {
       },
       {
         name: "Secret Access Key",
-        desc: "From the same R2 token; shown only once, stored only on this device.",
+        desc: "R2 Secret Access Key (from the same token). This field uses Obsidian's secret store — create a secret and paste the key as its value.",
         control: { type: "secret", key: "secretAccessKey" },
       },
       {
