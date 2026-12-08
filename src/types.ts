@@ -30,6 +30,9 @@ export interface PluginSettings extends R2Config {
   conflictStrategy: ConflictStrategy;
   maxUploadBytes: number;
   lastSyncTime: number;
+  lastError: string;
+  lastErrorAt: number;
+  setupGuideSeen: boolean;
 }
 
 export const DEFAULT_SETTINGS: PluginSettings = {
@@ -52,6 +55,9 @@ export const DEFAULT_SETTINGS: PluginSettings = {
   conflictStrategy: "ask",
   maxUploadBytes: 256 * 1024 * 1024,
   lastSyncTime: 0,
+  lastError: "",
+  lastErrorAt: 0,
+  setupGuideSeen: false,
 };
 
 export type SyncStatus =
@@ -147,6 +153,32 @@ export interface ConflictFile {
   mode: ConflictMode;
   ours: string;
   theirs: string;
+  oursSize?: number;
+  theirsSize?: number;
+  oursMtime?: number;
+  theirsMtime?: number;
+  binary?: boolean;
+}
+
+/** A path the sync skipped, with a human reason. */
+export interface SkipInfo {
+  path: string;
+  reason: string;
+}
+
+export interface FileCounts {
+  count: number;
+  bytes: number;
+}
+
+/** A write-free description of what a sync would do. */
+export interface PreviewResult {
+  uploads: FileCounts;
+  downloads: FileCounts;
+  remoteDeletes: string[];
+  localDeletes: string[];
+  conflicts: ConflictFile[];
+  skipped: SkipInfo[];
 }
 
 export interface SyncResult {
