@@ -1,105 +1,100 @@
 # Cloudflare R2 Sync
 
-> Sync your Obsidian vault across **your own** Cloudflare R2 bucket.
-> No subscription, no server, no account with us — just your notes in storage you
-> control. Works on **Windows, macOS, Linux, Android and iOS**.
+**Sync your Obsidian vault across all your devices through a Cloudflare R2 bucket
+you own.** No subscription, no server, no account with us — just your notes in
+storage you control. Works on **Windows, macOS, Linux, Android and iOS**, and is
+built for vaults with lots of attachments.
 
-Cloudflare R2 Sync keeps every device in step through a bucket you own. You don't
-need to know anything about object storage: create a bucket, make an R2 API
-token, paste four values into the plugin, and it does the rest. It is built for
-vaults that grow past GitHub's ~1 GB repository limit — images, PDFs and audio
-are first-class.
+![The settings panel](./docs/mockups/settings.svg)
 
----
-
-## Why R2, and why it's private
-
-- Your notes live in **your own bucket**, and only your R2 credentials can reach
-  it. No middleman server ever sees them.
-- The plugin talks **only** to the R2 endpoint you configure, directly from your
-  device. There is no telemetry and no analytics.
-- The only thing stored by the plugin is your R2 credentials, kept in Obsidian's
-  local plugin data on each device. They are never uploaded.
-
-```
-   Your Cloudflare account
-        │
-        └── R2 bucket  "my-notes"
-              ├── personal/        ← Vault 1 (prefix)
-              └── work/            ← Vault 2 (prefix)
-
-   Windows ─┐
-   macOS    │
-   Linux    ├──▶  the same bucket + prefix  ──▶  all devices in step
-   Android  │
-   iOS      ┘
-```
-
-The **whole vault** is the local side (vault root ↔ the prefix you choose).
-Devices pair by choosing the **same bucket and prefix**; the vault names do not
-need to match.
+<!-- Real screenshot slot (author): replace with docs/screenshots/settings.png
+![Settings](./docs/screenshots/settings.png) -->
 
 ---
 
-## Requirements
+## Is this for you?
 
-- Obsidian **1.13.0 or later**.
-- A **Cloudflare account** and an **R2 bucket**.
-- An **R2 API token** with **Object Read & Write** for that bucket.
-- An internet connection — offline edits are synced when you are back online.
+Use Cloudflare R2 Sync if you want:
+
+- to keep your vault in **your own storage** without paying for a sync service;
+- to sync **images, PDFs and audio** without hitting a repository size limit;
+- to never have a file silently overwritten — conflicts are always shown to you.
+
+You need a **Cloudflare account** (free) and about five minutes to create a
+bucket and an API token. You do **not** need to know anything about S3, Git, or
+the command line.
 
 ---
 
 ## Quick start
 
-1. In the Cloudflare dashboard, open **R2** and **Create bucket**. Give it a
-   name; the default settings are fine.
-2. Create an **R2 API token**: **R2 → API → Manage API tokens → Create API
-   token**, permission **Object Read & Write**, scoped to your bucket. Copy the
-   **Access Key ID** and **Secret Access Key** (the secret is shown once).
-3. In Obsidian, open **Settings → Cloudflare R2 Sync** and fill in **Account
-   ID**, **Bucket**, **Prefix**, **Access Key ID**, **Secret Access Key**, and
-   **Region** (`auto`). The **Account ID** is shown in the dashboard's R2
-   overview and in the endpoint URL.
-4. Press **Test connection**. You should see `Connected to <bucket>.`
-5. Done. The plugin uploads your vault and keeps it in sync from then on.
+### 1. Create a bucket
+
+In the [Cloudflare dashboard](https://dash.cloudflare.com/?to=/:account/r2), open
+**R2** and click **Create bucket**. Give it a name (for example
+`my-notes`); the defaults are fine. The free tier is plenty for notes and
+attachments.
+
+### 2. Create an R2 API token
+
+Open **R2 → API → Manage API tokens → Create API token**. Give it **Object Read
+& Write** permission and scope it to your bucket. Copy the **Access Key ID** and
+the **Secret Access Key** — the secret is shown only once.
+
+> ⚠️ Use an **R2 API token**, not an **Account API token**. This is the most
+> common mistake. (Inside Obsidian, the plugin's **Setup guide** walks you
+> through this with the same wording.)
+
+### 3. Install the plugin
+
+- **Community plugins:** *Settings → Community plugins → Browse*, search for
+  **Cloudflare R2 Sync**, install and enable.
+- **BRAT:** add this repository's URL in BRAT settings.
+- **Manual:** copy `main.js`, `manifest.json` and `styles.css` from the latest
+  release into `<vault>/.obsidian/plugins/cloudflare-r2-sync/`, then enable it.
+
+### 4. Connect
+
+Open **Settings → Cloudflare R2 Sync** and fill in:
+
+| Field | Where it comes from |
+|---|---|
+| **Account ID** | Shown in the R2 overview, or in your endpoint URL |
+| **Bucket** | The bucket you created (`my-notes`) |
+| **Prefix** | A folder inside the bucket for this vault (defaults to the vault name) |
+| **Access Key ID** | From the R2 API token |
+| **Secret Access Key** | From the R2 API token |
+| **Region** | `auto` |
+
+Press **Test connection**. When it says `Connected to my-notes`, you are set.
+
+> The fields stay editable, so a typo never traps you — fix it and press **Test
+> connection** again.
+
+### 5. Your first sync
+
+Press **Sync now** (the ⟳ ribbon icon, the status bar, or the command palette).
+Before anything is written, you will see a preview:
+
+![First-sync preview](./docs/mockups/first-sync.svg)
+
+<!-- Real screenshot slot (author):
+![First sync](./docs/screenshots/first-sync.png) -->
+
+**Nothing is uploaded or downloaded until you press *Sync now*.** If some files
+changed on two devices, they are listed as **conflicts** and left untouched.
 
 To use the same notes on another device, install the plugin there and enter the
 **same Account ID, bucket and prefix**.
 
-> **Prefix.** The prefix is the folder inside the bucket reserved for this vault.
-> It defaults to a slug of the vault name (`My Notes` → `my-notes`). Two vaults
-> can share one bucket by using different prefixes.
-
 ---
 
-## Installation
-
-### Community plugins (recommended)
-
-Once published: **Settings → Community plugins → Browse**, search for
-**Cloudflare R2 Sync**, **Install**, then **Enable**.
-
-### BRAT (install from this repository)
-
-1. Install the [BRAT](https://github.com/TfTHacker/obsidian42-brat) plugin.
-2. BRAT settings → **Add Beta Plugin** → paste this repository's URL.
-3. Enable **Cloudflare R2 Sync**.
-
-### Manual
-
-1. Download `main.js`, `manifest.json` and `styles.css` from the latest release.
-2. Copy them into `<vault>/.obsidian/plugins/cloudflare-r2-sync/`.
-3. Enable **Cloudflare R2 Sync** under **Settings → Community plugins**.
-
----
-
-## How syncing works
+## How syncing stays safe
 
 Every sync compares three things for each file: **your device**, **the bucket**,
-and the **last-synced state** kept locally. Files are identified by a SHA-256
-hash of their bytes — never by timestamp — so different operating systems and
-clocks cannot cause churn.
+and the **last-synced state** kept locally. Files are identified by a hash of
+their contents — never by timestamp — so different operating systems and clocks
+cannot cause churn.
 
 | Your device | The bucket | What happens |
 |---|---|---|
@@ -112,15 +107,17 @@ clocks cannot cause churn.
 | Changed | Changed | **Conflict** — you choose |
 | Changed | Deleted (or the reverse) | **Conflict** — you choose |
 
-When a file is deleted, a small **tombstone** is recorded so a freshly-installed
-device never silently brings it back: it is shown as a conflict instead.
+When a file is deleted, a small **tombstone** is recorded, so a freshly installed
+device never quietly brings it back — it asks first.
 
-Two devices pushing at the same moment are handled with conditional writes — a
-rejected upload is re-planned, never forced over the other device's change.
+### Resolving conflicts
 
-### Conflicts
+![Conflict dialog](./docs/mockups/conflict.svg)
 
-A conflict opens a dialog, one file at a time, with both versions side by side:
+<!-- Real screenshot slot (author):
+![Conflict](./docs/screenshots/conflict.png) -->
+
+The dialog shows the changed lines, both versions with their sizes and times, and:
 
 | Situation | Choices |
 |---|---|
@@ -128,54 +125,18 @@ A conflict opens a dialog, one file at a time, with both versions side by side:
 | This device changed, remote deleted | **Keep this device** · **Accept deletion** |
 | Remote changed, this device deleted | **Keep remote** · **Accept deletion** |
 
-**Keep both** saves the version it would otherwise discard next to the other as
-`"<name> (conflict from <device> <date>).<ext>"`, so nothing is lost. Until every
-conflict is resolved, nothing is pushed and auto-sync pauses
-(`⚠ Needs review`); the pending conflicts survive a restart.
+**Keep both** saves the version it would otherwise drop next to the other as
+`"<name> (conflict from <device> <date>).<ext>"`, so nothing is lost. **Open
+file** opens it in a new tab so you can merge by hand. Until every conflict is
+resolved, syncing pauses (`⚠ Needs review`) and the pending conflicts survive a
+restart.
 
-### What triggers a sync
+### When things go wrong
 
-| Event | What happens |
-|---|---|
-| You edit a file | Changes sync after a short debounce (default 3 s) |
-| You open Obsidian | A full sync runs (unless **Sync on startup** is off) |
-| The window regains focus | Remote changes are pulled |
-| A background timer fires | A full sync runs every 5 minutes by default |
-| You close Obsidian | Pending changes are flushed |
-
-Use the ribbon icon (`⟳`), the status bar, or the command **Cloudflare R2 Sync:
-Sync vault now**.
-
----
-
-## Large files and storage limits
-
-- **Downloads** of files 64 MiB and larger are fetched in 16 MiB ranges, so a
-  big attachment never fills memory — important on phones.
-- **Uploads** up to the configured **Max upload size** (default 256 MiB) are
-  allowed; larger files are **skipped with a warning** and the rest of the sync
-  continues. This is a platform limit: Obsidian can only read a whole local file
-  at once, and uploading gigabytes from a phone is not reliable.
-- R2's free tier includes 10 GB of storage and there are no egress fees. You pay
-  Cloudflare directly for anything beyond the free tier.
-
----
-
-## Cross-platform behavior
-
-The same vault is edited on five operating systems, and most syncing trouble
-comes from them rather than the sync engine. The plugin handles the common cases:
-
-- **OS housekeeping files are ignored** — `.DS_Store`, `._*`, `Thumbs.db`,
-  `desktop.ini`, `*.tmp`, `.trash/`.
-- **Obsidian's config folder is not synced by default** (device-specific). Turn
-  on **Include Obsidian config** if you want it; the plugin's own settings and
-  journal stay out either way.
-- **Files that cannot exist on another platform** — names with `: ? * < > |`,
-  reserved Windows names, a name that differs only by letter case, or an unusual
-  Unicode form — are **skipped with a warning** instead of breaking the sync.
-- **Byte-preserving.** Files are copied exactly; line endings are never
-  rewritten, so attachments cannot be corrupted.
+Every failure is kept in **Settings → Cloudflare R2 Sync → Show status** (or the
+command **Show sync status**): the last sync time, the last error, and any files
+that were skipped. **Retry** runs a sync again. Transient network hiccups and
+server errors are retried automatically.
 
 ---
 
@@ -183,103 +144,97 @@ comes from them rather than the sync engine. The plugin handles the common cases
 
 | Setting | Default | What it does |
 |---|---|---|
-| Account ID | — | Your Cloudflare account id |
-| Bucket | — | The R2 bucket for this vault |
-| Prefix | vault slug | Folder inside the bucket reserved for this vault |
-| Access Key ID | — | From an R2 API token (Object Read & Write) |
-| Secret Access Key | — | Stored only on this device; never uploaded |
+| Account ID / Bucket / Prefix | — | Where this vault is stored |
+| Access Key ID / Secret Access Key | — | Your R2 API token (kept only on this device) |
 | Region | `auto` | Use `auto` for R2 |
-| Endpoint override | — | Advanced; for non-R2 S3-compatible servers |
-| Path-style access | Off | Advanced; required by some servers (e.g. MinIO) |
+| Endpoint override / Path-style | — | Advanced; for non-R2 S3-compatible servers |
 | Auto-sync on change | On | Sync shortly after you edit a file |
 | Sync on startup | On | Run a full sync when Obsidian opens |
 | Sync debounce (ms) | 3000 | How long to wait after the last edit |
 | Periodic sync (minutes) | 5 | Full sync on a timer; `0` turns it off |
 | Sync on focus | On | Pull remote changes when the window regains focus |
 | Excluded patterns | Built-in defaults | One glob per line; matching paths never sync |
-| Include Obsidian config | Off | Also sync the config folder |
-| Max upload size (MiB) | 256 | Files larger than this are skipped |
+| Include Obsidian config | Off | Also sync the config folder (device-specific) |
+| Max upload size (MiB) | 256 | Files larger than this are skipped with a warning |
 
-Patterns are simple globs where `*` matches any characters (including `/`). The
-plugin's own `data.json` and journal file are **always** excluded.
+The plugin's own settings and journal are **always** excluded.
+
+### Large files and cross-platform files
+
+- **Downloads** of files 64 MiB and larger are fetched in ranges, so a big
+  attachment never fills memory.
+- **Uploads** above **Max upload size** are skipped with a warning; the rest of
+  the sync continues.
+- **OS housekeeping files** (`.DS_Store`, `Thumbs.db`, `desktop.ini`, `._*`) are
+  ignored, and files whose names cannot exist on another platform are skipped
+  with a warning rather than breaking the sync.
+- Files are copied **byte for byte**; line endings are never rewritten.
 
 ---
 
 ## Troubleshooting
 
-**"Connected to …" fails with a signature error** — R2 rejected the request
-signature. Re-check the **Secret Access Key** (it is shown only once) and use
-**Region `auto`**.
+**“R2 rejected the request signature — check the Secret Access Key and Region.”**
+Re-copy the **Secret Access Key** (it is shown only once) and use **Region
+`auto`**.
 
-**"Bucket not found"** — Check the **bucket name** and **Account ID**. The
-bucket must exist before the first sync.
+**“Bucket not found — check the bucket name and Account ID.”** The bucket must
+exist before the first sync; check both values.
 
-**"Access denied"** — The API token lacks **Object Read & Write** for this
-bucket, or is scoped to a different bucket.
+**“Access denied — the R2 API token may lack Object Read & Write.”** Re-create the
+token with **Object Read & Write** and scope it to this bucket.
 
-**"Another device changed this object first; it will be retried."** — A normal
-upload race between two devices; the sync re-plans automatically. If it keeps
-happening, sync the devices one at a time.
+**“Another device changed this object first; it will be retried.”** A normal
+upload race between two devices; sync re-plans automatically. If it keeps
+happening, sync one device at a time.
 
-**A file didn't sync, with a warning** — The path cannot exist on another
-platform (illegal characters, a reserved Windows name, a case-only collision, or
-an unusual Unicode form). Rename it and sync again.
+**A file didn't sync, with a warning.** Its name cannot exist on another platform
+(illegal characters, a reserved Windows name, a case-only clash, or an unusual
+Unicode form). Rename it and sync again.
 
-**A large file was skipped** — It is above **Max upload size**. Raise the limit
-if your device has the memory for it.
+**A large file was skipped.** It is above **Max upload size**. Raise the limit if
+your device has the memory for it.
 
-**A conflict keeps coming back after a reinstall** — This is intentional: the
-plugin remembers remote deletions and asks before restoring a file. Choose
-**Accept deletion** or **Keep this device** once.
-
-**`.r2sync/` appears in my bucket** — That is the plugin's bookkeeping
-(tombstones). It is never treated as a note.
+**A conflict keeps coming back after a reinstall.** Intentional: the plugin
+remembers remote deletions and asks before restoring a file. Choose **Accept
+deletion** or **Keep this device** once.
 
 ---
 
 ## Privacy and network use
 
-| Destination | Purpose |
-|---|---|
-| `https://<account>.r2.cloudflarestorage.com` | List, download, upload and delete objects |
+- Your notes live in **your own bucket**; only your R2 credentials can reach them.
+- The plugin talks **only** to the R2 endpoint you configure, through Obsidian's
+  own HTTP client (so **no bucket CORS setup is needed**).
+- **No telemetry, no analytics, no third-party servers.**
+- Your credentials are stored only in Obsidian's local plugin data
+  (`.obsidian/plugins/cloudflare-r2-sync/data.json`) and are never uploaded.
+- **To revoke access:** Cloudflare dashboard → **R2 → API → Manage API tokens** →
+  delete the token.
 
-All requests go through Obsidian's own HTTP client, so **no bucket CORS
-configuration is needed**. No analytics, telemetry, or third-party servers are
-used.
-
-**Your credentials** are stored only in Obsidian's local plugin data
-(`.obsidian/plugins/cloudflare-r2-sync/data.json`) on each device and are never
-uploaded (the config folder is excluded by default). **To revoke access:**
-Cloudflare dashboard → **R2 → API → Manage API tokens** → delete the token.
-
-**Never run two sync solutions on the same vault at once.**
+> Never run two sync solutions on the same vault at once.
 
 ---
 
 ## Build from source
 
-Only needed to modify or rebuild the plugin.
-
-Prerequisites: Node.js 20+ and npm.
+Node.js 20+ and npm:
 
 ```bash
 git clone <this-repo-url> obsidian-cloudflare-r2sync
 cd obsidian-cloudflare-r2sync
 npm install
-npm run dev      # watch mode → main.js
-npm run build    # production build → main.js
-npm test         # unit tests (vitest)
+npm run dev      # watch → main.js
+npm run build    # production build
+npm test         # unit tests
 npx tsc --noEmit # type check
 ```
 
-To test in a vault, copy `main.js`, `manifest.json` and `styles.css` into
-`<vault>/.obsidian/plugins/cloudflare-r2-sync/`, then enable the plugin.
-
 ### Releasing
 
-Tag exactly the version in `manifest.json` (no `v` prefix), add that version to
-`versions.json`, and push the tag. The release workflow builds and attaches
-`main.js`, `manifest.json` and `styles.css`.
+Tag exactly the version in `manifest.json` (no `v` prefix), add it to
+`versions.json`, and push the tag — the workflow builds and attaches `main.js`,
+`manifest.json` and `styles.css`.
 
 ---
 
