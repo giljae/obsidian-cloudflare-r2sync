@@ -209,3 +209,36 @@ describe("SyncEngine", () => {
     expect(await a.read(copy!)).toBe("local-change");
   });
 });
+
+describe("SyncEngine — cross-platform and maintenance", () => {
+  it("skips a remote object whose name collides with a local file only by case", async () => {
+    const a = new MemoryAdapter();
+    await a.write("Note.md", "local");
+    const r2 = new FakeR2();
+    r2.seed("vault/note.md", "remote");
+    const { engine, skipped } = makeEngine(a, r2);
+    await engine.sync([]);
+    expect(skipped.sort()).toEqual(["Note.md", "note.md"]);
+    expect(await a.exists("note.md")).toBe(false);
+    expect([...r2.objects.keys()]).toEqual(["vault/note.md"]);
+  });
+
+  it("skips a remote object with a Windows-invalid name instead of downloading it", async () => {
+    const a = new MemoryAdapter();
+    const r2 = new FakeR2();
+    r2.seed("vault/a:b.md", "remote");
+    const { engine, skipped } = makeEngine(a, r2);
+    await engine.sync([]);
+    expect(skipped).toContain("a:b.md");
+    expect(await a.exists("a:b.md")).toBe(false);
+  });
+
+  it("prunes a tombstone older than the retention window", async () => {
+    const a = new MemoryAdapter();
+    const r2 = new FakeR2();
+    await writeTombstone(r2, "vault", { path: "gone.md", deletedAt: 1, device: "old" });
+    const { engine } = makeEngine(a, r2, { now: () => 1e12 });
+    await engine.sync([]);
+    expect([...r2.objects.keys()].some((k) => k.startsWith("vault/.r2sync/tomb/"))).toBe(false);
+  });
+});

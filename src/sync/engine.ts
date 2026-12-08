@@ -5,6 +5,7 @@ import {
   META_SCHEMA,
   RANGE_SIZE,
   RANGE_THRESHOLD,
+  TOMBSTONE_MAX_AGE_MS,
 } from "../constants";
 import { sha256Hex } from "../crypto/hash";
 import type { R2Client } from "../r2/client";
@@ -15,7 +16,7 @@ import { findUnsafePaths } from "../util/path-safety";
 import { fingerprintFile } from "./fingerprint";
 import { destinationFingerprint, emptyJournal, type JournalStore } from "./journal";
 import { planPath } from "./planner";
-import { readTombstones, writeTombstone } from "./tombstones";
+import { readTombstones, pruneTombstones, writeTombstone } from "./tombstones";
 import type {
   ConflictFile,
   ConflictMode,
@@ -117,10 +118,6 @@ export class SyncEngine {
     // Local scan.
     const allLocal = await this.listLocal();
     const localPaths = allLocal.filter((path) => !isExcluded(path, excludePatterns));
-    const unsafe = findUnsafePaths(localPaths);
-    const unsafeSet = new Set(unsafe.map((u) => u.path));
-    note([...unsafeSet]);
-    const localSet = new Set(localPaths.filter((path) => !unsafeSet.has(path)));
 
     // Remote scan.
     const listing = await client.listAll(joinPrefix(config.prefix, ""));
@@ -132,7 +129,22 @@ export class SyncEngine {
       remoteMap.set(rel, obj);
     }
 
+    // Paths that cannot round-trip across platforms are skipped on BOTH sides: a
+    // remote key would otherwise be written to a name this OS cannot hold.
+    const unsafe = findUnsafePaths([...new Set([...localPaths, ...remoteMap.keys()])]);
+    const unsafeSet = new Set(unsafe.map((u) => u.path));
+    note([...unsafeSet]);
+    for (const path of unsafeSet) remoteMap.delete(path);
+    const localSet = new Set(localPaths.filter((path) => !unsafeSet.has(path)));
+
     const tombstones = await readTombstones(client, config.prefix);
+    if (tombstones.size > 0) {
+      try {
+        await pruneTombstones(client, config.prefix, this.now(), TOMBSTONE_MAX_AGE_MS);
+      } catch {
+        /* pruning is best-effort */
+      }
+    }
 
     // Classify.
     const localInfo = new Map<string, { state: LocalState; fp?: string }>();

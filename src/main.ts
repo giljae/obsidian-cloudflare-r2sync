@@ -1,7 +1,7 @@
 import { Notice, Plugin, TFile, TFolder } from "obsidian";
 import type { TAbstractFile } from "obsidian";
 import { DEFAULT_SETTINGS, type ConflictFile, type PluginSettings, type SyncResult, type SyncStatus } from "./types";
-import { JOURNAL_FILENAME, PLUGIN_ID, SYNC_DEBOUNCE_MS } from "./constants";
+import { JOURNAL_FILENAME, PLUGIN_ID } from "./constants";
 import { R2Client } from "./r2/client";
 import { createObsidianRequest } from "./r2/http";
 import { classifyR2Error } from "./r2/errors";
@@ -128,14 +128,7 @@ export default class CloudflareR2SyncPlugin extends Plugin {
   // ── Engine ────────────────────────────────────────────────────────────────
 
   private makeClient(): R2Client {
-    return new R2Client(this.makeConfig(), this.makeRequest());
-  }
-
-  private makeRequest() {
-    if (!globalThis.crypto?.subtle) {
-      new Notice("Cloudflare R2 Sync: crypto.subtle is unavailable; sync is disabled on this device.");
-    }
-    return createObsidianRequest();
+    return new R2Client(this.makeConfig(), createObsidianRequest());
   }
 
   private makeConfig() {

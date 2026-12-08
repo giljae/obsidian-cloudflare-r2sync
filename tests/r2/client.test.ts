@@ -44,3 +44,14 @@ describe("R2Client", () => {
     ).rejects.toMatchObject({ status: 412 });
   });
 });
+
+describe("R2Client — xml entities", () => {
+  it("unescapes XML entities in object keys", async () => {
+    const { request } = recorder(() => ({
+      status: 200,
+      body: `<?xml version="1.0"?><ListBucketResult><Contents><Key>vault/a&amp;b.md</Key><ETag>"x"</ETag><Size>1</Size><LastModified>2026-01-01T00:00:00.000Z</LastModified></Contents></ListBucketResult>`,
+    }));
+    const out = await new R2Client(config, request).listAll("vault/");
+    expect(out[0].key).toBe("vault/a&b.md");
+  });
+});

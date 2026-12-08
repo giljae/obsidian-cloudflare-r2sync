@@ -63,7 +63,17 @@ function stripQuotes(value: string): string {
 
 function match(xml: string, re: RegExp): string | undefined {
   const m = xml.match(re);
-  return m ? m[1] : undefined;
+  return m ? xmlUnescape(m[1]) : undefined;
+}
+
+/** Undo the XML entities S3 escapes in keys and tokens. */
+function xmlUnescape(text: string): string {
+  return text
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&amp;/g, "&");
 }
 
 function parseContents(xml: string): RemoteObject[] {
