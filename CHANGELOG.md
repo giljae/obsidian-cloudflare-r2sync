@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.5
+
+- Removed a redundant type assertion flagged by the Community directory review.
+
 ## 0.2.4
 
 - Addressed Community directory review warnings: use `window` timers and

@@ -8,7 +8,7 @@ import { classifyR2Error } from "./r2/errors";
 import { probeWriteAccess } from "./r2/probe";
 import { joinPrefix } from "./r2/endpoint";
 import { JournalStore, destinationFingerprint } from "./sync/journal";
-import { SyncEngine, type ConflictResolution } from "./sync/engine";
+import { SyncEngine } from "./sync/engine";
 import { SyncQueue } from "./sync/queue";
 import { StatusBarItem } from "./ui/status-bar";
 import { CloudflareR2SyncSettingsTab, destinationChangedHint } from "./ui/settings-tab";
@@ -468,7 +468,7 @@ export default class CloudflareR2SyncPlugin extends Plugin {
   private showConflictModal(conflicts: ConflictFile[]): void {
     new ConflictModal(this.app, conflicts, async (path, choice) => {
       if (!this.engine) return;
-      const remaining = await this.engine.resolveConflict(path, { kind: choice } as ConflictResolution);
+      const remaining = await this.engine.resolveConflict(path, { kind: choice });
       if (remaining === 0) {
         this.settings.lastSyncTime = Date.now();
         await this.saveSettings();
