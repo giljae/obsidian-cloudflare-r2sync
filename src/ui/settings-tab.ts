@@ -137,7 +137,7 @@ export class CloudflareR2SyncSettingsTab extends PluginSettingTab {
           { name: "Excluded patterns", desc: "One glob per line. These paths are never synced.", control: { type: "textarea", key: "excludePatterns", rows: 4 } },
           { name: "Include Obsidian config", desc: "Also sync the config folder (device-specific; off by default).", control: { type: "toggle", key: "includeConfigDir" } },
           { name: "Max upload size (MiB)", desc: "Files larger than this are skipped with a warning.", control: { type: "slider", key: "maxUploadBytes", min: 16, max: 4096, step: 16 } },
-          { name: "Conflicts", desc: "How to resolve a file changed on two devices.", control: { type: "dropdown", key: "conflictStrategy", options: { ask: "Ask me", "keep-both": "Keep both", "newer-wins": "Keep newer", "local-wins": "Keep this device", "remote-wins": "Keep remote" } } },
+          { name: "Conflict handling", desc: "When a file changed on two devices, a dialog asks which version to keep. Automatic strategies are planned for a later release." },
         ],
       },
       {
