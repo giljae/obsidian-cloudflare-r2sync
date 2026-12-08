@@ -390,10 +390,13 @@ export default class CloudflareR2SyncPlugin extends Plugin {
   private async confirmFirstSync(): Promise<boolean> {
     if (!this.engine) return true;
     const journal = (await this.journalStore?.load()) ?? null;
-    if (!isFirstSync(journal)) return true;
-    const preview = await this.engine.preview();
-    if (preview.error) {
-      new Notice(`Cloudflare R2 Sync: ${preview.error}`);
+    if (!isFirstSync(journal)) {
+      return true;
+    }
+    const preview = await this.withTimeout(this.engine.preview(), 120_000, "preview");
+    if (!preview || preview.error) {
+      if (!preview) new Notice("Cloudflare R2 Sync: the preview timed out. Check your connection and try again.");
+      else new Notice(`Cloudflare R2 Sync: ${preview.error}`);
       return false;
     }
     return new Promise<boolean>((resolve) => {
@@ -411,12 +414,37 @@ export default class CloudflareR2SyncPlugin extends Plugin {
   }
 
   async triggerManualSync(): Promise<void> {
-    this.ensureEngine();
-    if (!this.syncQueue) {
-      new Notice("Cloudflare R2 Sync: not connected. Open settings to set it up.");
-      return;
+    try {
+      this.ensureEngine();
+      if (!this.syncQueue) {
+        new Notice("Cloudflare R2 Sync: not connected. Open settings to set it up.");
+        return;
+      }
+      await this.runFullSync();
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      new Notice(`Cloudflare R2 Sync: ${message}`);
     }
-    await this.runFullSync();
+  }
+
+
+  /** Resolve with the value, or null after `ms` (so a hung call cannot stick). */
+  private withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T | null> {
+    return new Promise<T | null>((resolve) => {
+      const timer = setTimeout(() => {
+        resolve(null);
+      }, ms);
+      promise.then(
+        (value) => {
+          clearTimeout(timer);
+          resolve(value);
+        },
+        (err) => {
+          clearTimeout(timer);
+          resolve(null);
+        }
+      );
+    });
   }
 
   private async pullRemoteChanges(): Promise<void> {
