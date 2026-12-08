@@ -1,7 +1,14 @@
 import { App, Modal } from "obsidian";
+import { diffLines, type DiffLine } from "../util/conflict-diff";
 import type { ConflictFile, ConflictMode } from "../types";
 
 export type ConflictChoice = "local" | "remote" | "keep-both";
+
+/** The changed lines of a text conflict, or null when either side is binary. */
+export function conflictDiff(conflict: ConflictFile): DiffLine[] | null {
+  if (conflict.binary) return null;
+  return diffLines(conflict.ours, conflict.theirs);
+}
 
 export interface ChoiceOption {
   choice: ConflictChoice;
@@ -77,19 +84,56 @@ export class ConflictModal extends Modal {
       text: `File ${this.index + 1} of ${this.conflicts.length} · ${conflict.path}`,
     });
 
+    const diff = conflictDiff(conflict);
+    if (diff) {
+      const changed = diff.filter((line) => line.kind !== "same");
+      if (changed.length > 0) {
+        const preview = contentEl.createDiv({ cls: "cloudflare-r2-sync-diff" });
+        for (const line of changed) {
+          preview.createDiv({
+            cls: `cloudflare-r2-sync-diff-line cloudflare-r2-sync-${line.kind}`,
+            text: `${line.kind === "removed" ? "-" : "+"} ${line.text}`,
+          });
+        }
+      }
+    }
+
     const columns = contentEl.createDiv({ cls: "cloudflare-r2-sync-conflict-columns" });
     const mine = columns.createDiv({ cls: "cloudflare-r2-sync-conflict-column" });
     mine.createDiv({ cls: "cloudflare-r2-sync-conflict-label", text: "This device" });
-    mine.createEl("pre", { text: conflict.mode === "remote-only" ? "(no file)" : conflict.ours });
+    mine.createEl("p", { text: this.sideSummary(conflict.oursSize, conflict.oursMtime) });
+    mine.createEl("pre", {
+      text: conflict.binary
+        ? "Binary file — compare and merge by hand."
+        : conflict.mode === "remote-only"
+          ? "(no file)"
+          : conflict.ours,
+    });
 
     const theirs = columns.createDiv({ cls: "cloudflare-r2-sync-conflict-column" });
     theirs.createDiv({ cls: "cloudflare-r2-sync-conflict-label", text: "From R2" });
-    theirs.createEl("pre", { text: conflict.mode === "local-only" ? "(deleted remotely)" : conflict.theirs });
+    theirs.createEl("p", { text: this.sideSummary(conflict.theirsSize, conflict.theirsMtime) });
+    theirs.createEl("pre", {
+      text: conflict.binary
+        ? "Binary file — compare and merge by hand."
+        : conflict.mode === "local-only"
+          ? "(deleted remotely)"
+          : conflict.theirs,
+    });
 
     const buttons = contentEl.createDiv({ cls: "cloudflare-r2-sync-conflict-buttons" });
     for (const option of conflictChoices(conflict.mode)) {
       const button = buttons.createEl("button", { text: option.label });
       button.addEventListener("click", () => void this.choose(option.choice));
     }
+    const open = buttons.createEl("button", { text: "Open file" });
+    open.addEventListener("click", () => this.app.workspace.openLinkText(conflict.path, "", false));
+  }
+
+  private sideSummary(size?: number, mtime?: number): string {
+    const parts: string[] = [];
+    if (size !== undefined) parts.push(`${size} B`);
+    if (mtime !== undefined) parts.push(new Date(mtime).toLocaleString());
+    return parts.join(" · ");
   }
 }

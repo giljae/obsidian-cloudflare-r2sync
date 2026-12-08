@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { ConflictModal, conflictChoices } from "../../src/ui/conflict-modal";
+import { ConflictModal, conflictChoices, conflictDiff } from "../../src/ui/conflict-modal";
 import type { App } from "obsidian";
 import type { ConflictFile } from "../../src/types";
 
@@ -36,5 +36,16 @@ describe("ConflictModal", () => {
     await modal.choose("local");
     expect(calls[1]).toEqual(["b.md", "local"]);
     expect(closed).toBe(true);
+  });
+});
+
+describe("conflictDiff", () => {
+  it("returns no diff for a binary conflict", () => {
+    expect(conflictDiff({ path: "a.bin", mode: "both", ours: "", theirs: "", binary: true })).toBeNull();
+  });
+  it("diffs the two text sides", () => {
+    const diff = conflictDiff({ path: "a.md", mode: "both", ours: "a\nb", theirs: "a\nc" })!;
+    expect(diff.some((l) => l.kind === "removed" && l.text === "b")).toBe(true);
+    expect(diff.some((l) => l.kind === "added" && l.text === "c")).toBe(true);
   });
 });
