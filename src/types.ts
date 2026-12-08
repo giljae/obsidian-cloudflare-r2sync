@@ -184,6 +184,6 @@ export interface PreviewResult {
 export interface SyncResult {
   success: boolean;
   conflicts: ConflictFile[];
-  skipped: string[];
+  skipped: SkipInfo[];
   error?: string;
 }

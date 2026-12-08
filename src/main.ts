@@ -1,6 +1,6 @@
 import { Notice, Plugin, TFile, TFolder } from "obsidian";
 import type { TAbstractFile } from "obsidian";
-import { DEFAULT_SETTINGS, type ConflictFile, type PluginSettings, type SyncResult, type SyncStatus } from "./types";
+import { DEFAULT_SETTINGS, type ConflictFile, type PluginSettings, type SkipInfo, type SyncResult, type SyncStatus } from "./types";
 import { JOURNAL_FILENAME, PLUGIN_ID } from "./constants";
 import { R2Client } from "./r2/client";
 import { createObsidianRequest } from "./r2/http";
@@ -295,10 +295,11 @@ export default class CloudflareR2SyncPlugin extends Plugin {
     }).open();
   }
 
-  private notifySkipped(paths: string[]): void {
-    const fresh = paths.filter((p) => !this.warnedUnsafe.has(p));
+  private notifySkipped(skips: SkipInfo[]): void {
+    const fresh = skips.filter((s) => !this.warnedUnsafe.has(s.path));
     if (fresh.length === 0) return;
-    for (const p of fresh) this.warnedUnsafe.add(p);
-    new Notice(`Cloudflare R2 Sync: skipped ${fresh.length} path(s): ${fresh.slice(0, 5).join(", ")}`);
+    for (const s of fresh) this.warnedUnsafe.add(s.path);
+    const names = fresh.slice(0, 5).map((s) => s.path).join(", ");
+    new Notice(`Cloudflare R2 Sync: skipped ${fresh.length} path(s): ${names}`);
   }
 }

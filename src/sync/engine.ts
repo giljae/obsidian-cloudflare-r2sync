@@ -12,7 +12,7 @@ import type { R2Client } from "../r2/client";
 import { isPreconditionFailed } from "../r2/errors";
 import { joinPrefix, stripPrefix } from "../r2/endpoint";
 import { isExcluded } from "../util/exclude";
-import { findUnsafePaths } from "../util/path-safety";
+import { findUnsafePaths, type UnsafePath } from "../util/path-safety";
 import { fingerprintFile } from "./fingerprint";
 import { destinationFingerprint, emptyJournal, type JournalStore } from "./journal";
 import { planPath } from "./planner";
@@ -26,6 +26,7 @@ import type {
   R2Config,
   RemoteObject,
   RemoteState,
+  SkipInfo,
   SyncAction,
   SyncPlanItem,
   SyncResult,
@@ -40,7 +41,8 @@ export interface EngineDeps {
   excludePatterns: string[];
   maxUploadBytes: number;
   now?: () => number;
-  onSkip?: (paths: string[]) => void;
+  onSkip?: (skips: SkipInfo[]) => void;
+  onProgress?: (done: number, total: number) => void;
 }
 
 export type ConflictResolution =
@@ -58,6 +60,16 @@ function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
 function decodeText(bytes: Uint8Array): string {
   for (const byte of bytes) if (byte === 0) return "";
   return new TextDecoder().decode(bytes);
+}
+
+function unsafeReason(unsafe: UnsafePath): string {
+  if (unsafe.kind === "non-nfc") return "filename is not NFC-normalised";
+  if (unsafe.kind === "windows-invalid") return unsafe.detail;
+  return `collides with another file on this platform (${unsafe.detail})`;
+}
+
+function oversizeReason(maxBytes: number): string {
+  return `larger than the ${Math.round(maxBytes / (1024 * 1024))} MiB upload limit`;
 }
 
 function conflictCopyName(path: string, device: string, date: string): string {
@@ -100,11 +112,11 @@ export class SyncEngine {
 
   private async run(): Promise<SyncResult> {
     const { adapter, client, config, excludePatterns, deviceId } = this.deps;
-    const skipped: string[] = [];
-    const note = (paths: string[]) => {
-      if (paths.length === 0) return;
-      skipped.push(...paths);
-      this.deps.onSkip?.(paths);
+    const skipped: SkipInfo[] = [];
+    const note = (skips: SkipInfo[]) => {
+      if (skips.length === 0) return;
+      skipped.push(...skips);
+      this.deps.onSkip?.(skips);
     };
 
     const destination = await destinationFingerprint(config);
@@ -133,7 +145,7 @@ export class SyncEngine {
     // remote key would otherwise be written to a name this OS cannot hold.
     const unsafe = findUnsafePaths([...new Set([...localPaths, ...remoteMap.keys()])]);
     const unsafeSet = new Set(unsafe.map((u) => u.path));
-    note([...unsafeSet]);
+    note(unsafe.map((u) => ({ path: u.path, reason: unsafeReason(u) })));
     for (const path of unsafeSet) remoteMap.delete(path);
     const localSet = new Set(localPaths.filter((path) => !unsafeSet.has(path)));
 
@@ -187,6 +199,18 @@ export class SyncEngine {
 
     const byAction = (action: SyncAction) => plans.filter((p) => p.action === action);
 
+    const total =
+      byAction("upload").length +
+      byAction("download").length +
+      byAction("delete-local").length +
+      byAction("delete-remote").length;
+    let done = 0;
+    const tick = () => {
+      done += 1;
+      this.deps.onProgress?.(done, total);
+    };
+    this.deps.onProgress?.(0, total);
+
     // Adopt unchanged-but-identical content without transferring.
     for (const item of byAction("adopt")) {
       const ri = remoteInfo.get(item.path)!;
@@ -209,6 +233,7 @@ export class SyncEngine {
         size: dl.size,
         mtime: (await adapter.stat(item.path))?.mtime ?? 0,
       });
+      tick();
     }
 
     // Uploads.
@@ -216,7 +241,7 @@ export class SyncEngine {
     for (const item of byAction("upload")) {
       const outcome = await this.upload(item.path);
       if (outcome === "skipped") {
-        note([item.path]);
+        note([{ path: item.path, reason: oversizeReason(this.deps.maxUploadBytes) }]);
       } else if (outcome === "conflict") {
         const record: ConflictRecord = {
           path: item.path,
@@ -234,12 +259,14 @@ export class SyncEngine {
           theirs: await this.readRemoteText(record.remoteKey),
         });
       }
+      tick();
     }
 
     // Local and remote deletions.
     for (const item of byAction("delete-local")) {
       await adapter.remove(item.path).catch(() => undefined);
       delete this.journal.files[item.path];
+      tick();
     }
     for (const item of byAction("delete-remote")) {
       await client.delete(joinPrefix(config.prefix, item.path)).catch(() => undefined);
@@ -249,6 +276,7 @@ export class SyncEngine {
         device: deviceId,
       });
       delete this.journal.files[item.path];
+      tick();
     }
 
     // Conflicts.

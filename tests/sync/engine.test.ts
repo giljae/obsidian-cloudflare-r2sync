@@ -5,7 +5,7 @@ import { readTombstones, writeTombstone } from "../../src/sync/tombstones";
 import { defaultExcludePatterns } from "../../src/util/exclude";
 import { sha256Hex } from "../../src/crypto/hash";
 import { R2Client } from "../../src/r2/client";
-import type { R2Config } from "../../src/types";
+import type { R2Config, SkipInfo } from "../../src/types";
 import { MemoryAdapter } from "../helpers/memory-adapter";
 import { FakeR2 } from "../helpers/fake-r2";
 
@@ -16,7 +16,7 @@ function makeEngine(adapter: MemoryAdapter, r2: FakeR2, overrides: Partial<Engin
     accountId: "a", bucket: "b", prefix: "vault",
     accessKeyId: "AK", secretAccessKey: "SK", region: "auto", endpoint: "", pathStyle: false,
   };
-  const skipped: string[] = [];
+  const skipped: SkipInfo[] = [];
   const journal = new JournalStore(adapter, JOURNAL_PATH);
   const engine = new SyncEngine({
     adapter,
@@ -27,7 +27,7 @@ function makeEngine(adapter: MemoryAdapter, r2: FakeR2, overrides: Partial<Engin
     excludePatterns: defaultExcludePatterns(".obsidian", false),
     maxUploadBytes: 256 * 1024 * 1024,
     now: () => 1000,
-    onSkip: (paths) => skipped.push(...paths),
+    onSkip: (skips) => skipped.push(...skips),
     ...overrides,
   });
   return { engine, skipped, journal, config };
@@ -138,7 +138,7 @@ describe("SyncEngine", () => {
     const r2 = new FakeR2();
     const { engine, skipped } = makeEngine(a, r2);
     await engine.sync([]);
-    expect(skipped.sort()).toEqual(["Note.md", "note.md"]);
+    expect(skipped.map((s) => s.path).sort()).toEqual(["Note.md", "note.md"]);
     expect([...r2.objects.keys()]).toEqual([]);
   });
 
@@ -177,7 +177,7 @@ describe("SyncEngine", () => {
     const { engine, skipped } = makeEngine(a, r2, { maxUploadBytes: 4 });
     const res = await engine.sync([]);
     expect(res.success).toBe(true);
-    expect(skipped).toContain("big.bin");
+    expect(skipped.map((s) => s.path)).toContain("big.bin");
     expect(r2.objects.has("vault/big.bin")).toBe(false);
   });
 
@@ -218,7 +218,7 @@ describe("SyncEngine — cross-platform and maintenance", () => {
     r2.seed("vault/note.md", "remote");
     const { engine, skipped } = makeEngine(a, r2);
     await engine.sync([]);
-    expect(skipped.sort()).toEqual(["Note.md", "note.md"]);
+    expect(skipped.map((s) => s.path).sort()).toEqual(["Note.md", "note.md"]);
     expect(await a.exists("note.md")).toBe(false);
     expect([...r2.objects.keys()]).toEqual(["vault/note.md"]);
   });
@@ -229,7 +229,7 @@ describe("SyncEngine — cross-platform and maintenance", () => {
     r2.seed("vault/a:b.md", "remote");
     const { engine, skipped } = makeEngine(a, r2);
     await engine.sync([]);
-    expect(skipped).toContain("a:b.md");
+    expect(skipped.map((s) => s.path)).toContain("a:b.md");
     expect(await a.exists("a:b.md")).toBe(false);
   });
 
@@ -240,5 +240,28 @@ describe("SyncEngine — cross-platform and maintenance", () => {
     const { engine } = makeEngine(a, r2, { now: () => 1e12 });
     await engine.sync([]);
     expect([...r2.objects.keys()].some((k) => k.startsWith("vault/.r2sync/tomb/"))).toBe(false);
+  });
+});
+
+describe("SyncEngine — skip reasons and progress", () => {
+  it("reports a human reason for each skipped path", async () => {
+    const a = new MemoryAdapter();
+    const r2 = new FakeR2();
+    r2.seed("vault/a:b.md", "remote");
+    const { engine, skipped } = makeEngine(a, r2);
+    await engine.sync([]);
+    expect(skipped.find((s) => s.path === "a:b.md")!.reason).toMatch(/character/i);
+  });
+
+  it("reports progress for transfers", async () => {
+    const a = new MemoryAdapter();
+    await a.write("a.md", "1");
+    await a.write("b.md", "2");
+    const r2 = new FakeR2();
+    r2.seed("vault/c.md", "3");
+    const seen: [number, number][] = [];
+    const { engine } = makeEngine(a, r2, { onProgress: (d, t) => seen.push([d, t]) });
+    await engine.sync([]);
+    expect(seen.at(-1)).toEqual([3, 3]);
   });
 });
