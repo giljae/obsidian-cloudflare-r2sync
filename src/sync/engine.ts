@@ -1,0 +1,480 @@
+import type { DataAdapter } from "obsidian";
+import {
+  MAX_PUSH_ATTEMPTS,
+  META_KEYS,
+  META_SCHEMA,
+  RANGE_SIZE,
+  RANGE_THRESHOLD,
+} from "../constants";
+import { sha256Hex } from "../crypto/hash";
+import type { R2Client } from "../r2/client";
+import { isPreconditionFailed } from "../r2/errors";
+import { joinPrefix, stripPrefix } from "../r2/endpoint";
+import { isExcluded } from "../util/exclude";
+import { findUnsafePaths } from "../util/path-safety";
+import { fingerprintFile } from "./fingerprint";
+import { destinationFingerprint, emptyJournal, type JournalStore } from "./journal";
+import { planPath } from "./planner";
+import { readTombstones, writeTombstone } from "./tombstones";
+import type {
+  ConflictFile,
+  ConflictMode,
+  ConflictRecord,
+  Journal,
+  LocalState,
+  R2Config,
+  RemoteObject,
+  RemoteState,
+  SyncAction,
+  SyncPlanItem,
+  SyncResult,
+} from "../types";
+
+export interface EngineDeps {
+  adapter: DataAdapter;
+  client: R2Client;
+  journal: JournalStore;
+  config: R2Config;
+  deviceId: string;
+  excludePatterns: string[];
+  maxUploadBytes: number;
+  now?: () => number;
+  onSkip?: (paths: string[]) => void;
+}
+
+export type ConflictResolution =
+  | { kind: "local" }
+  | { kind: "remote" }
+  | { kind: "keep-both" };
+
+function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
+  const out = new ArrayBuffer(bytes.byteLength);
+  new Uint8Array(out).set(bytes);
+  return out;
+}
+
+/** Decode as text unless the bytes look binary (contain a NUL). */
+function decodeText(bytes: Uint8Array): string {
+  for (const byte of bytes) if (byte === 0) return "";
+  return new TextDecoder().decode(bytes);
+}
+
+function conflictCopyName(path: string, device: string, date: string): string {
+  const slash = path.lastIndexOf("/");
+  const dir = slash >= 0 ? path.slice(0, slash + 1) : "";
+  const name = path.slice(slash + 1);
+  const dot = name.lastIndexOf(".");
+  const stem = dot > 0 ? name.slice(0, dot) : name;
+  const ext = dot > 0 ? name.slice(dot) : "";
+  return `${dir}${stem} (conflict from ${device} ${date})${ext}`;
+}
+
+/** Three-way reconcile of a vault against one R2 bucket prefix. */
+export class SyncEngine {
+  private journal!: Journal;
+  private readonly now: () => number;
+
+  constructor(private readonly deps: EngineDeps) {
+    this.now = deps.now ?? (() => Date.now());
+  }
+
+  async sync(_changed: string[]): Promise<SyncResult> {
+    try {
+      return await this.run();
+    } catch (err) {
+      return {
+        success: false,
+        conflicts: [],
+        skipped: [],
+        error: err instanceof Error ? err.message : String(err),
+      };
+    }
+  }
+
+  async pull(): Promise<SyncResult> {
+    return this.sync([]);
+  }
+
+  // ── Run ──────────────────────────────────────────────────────────────────
+
+  private async run(): Promise<SyncResult> {
+    const { adapter, client, config, excludePatterns, deviceId } = this.deps;
+    const skipped: string[] = [];
+    const note = (paths: string[]) => {
+      if (paths.length === 0) return;
+      skipped.push(...paths);
+      this.deps.onSkip?.(paths);
+    };
+
+    const destination = await destinationFingerprint(config);
+    const loaded = await this.deps.journal.load();
+    this.journal = !loaded || loaded.destination !== destination ? emptyJournal(destination) : loaded;
+
+    if (Object.keys(this.journal.conflicts).length > 0) {
+      return { success: false, conflicts: await this.describeConflicts(), skipped };
+    }
+
+    // Local scan.
+    const allLocal = await this.listLocal();
+    const localPaths = allLocal.filter((path) => !isExcluded(path, excludePatterns));
+    const unsafe = findUnsafePaths(localPaths);
+    const unsafeSet = new Set(unsafe.map((u) => u.path));
+    note([...unsafeSet]);
+    const localSet = new Set(localPaths.filter((path) => !unsafeSet.has(path)));
+
+    // Remote scan.
+    const listing = await client.listAll(joinPrefix(config.prefix, ""));
+    const remoteMap = new Map<string, RemoteObject>();
+    for (const obj of listing) {
+      const rel = stripPrefix(config.prefix, obj.key);
+      if (rel === null || rel.startsWith(".r2sync/")) continue;
+      if (isExcluded(rel, excludePatterns)) continue;
+      remoteMap.set(rel, obj);
+    }
+
+    const tombstones = await readTombstones(client, config.prefix);
+
+    // Classify.
+    const localInfo = new Map<string, { state: LocalState; fp?: string }>();
+    const remoteInfo = new Map<string, { state: RemoteState; fp?: string; etag?: string; size?: number }>();
+    const paths = new Set<string>([
+      ...localSet,
+      ...remoteMap.keys(),
+      ...Object.keys(this.journal.files),
+    ]);
+
+    const plans: SyncPlanItem[] = [];
+    for (const path of paths) {
+      const local = await this.classifyLocal(path, localSet);
+      const remote = await this.classifyRemote(path, remoteMap);
+      localInfo.set(path, local);
+      remoteInfo.set(path, remote);
+
+      const hasBaseline = Boolean(this.journal.files[path]);
+      let item = planPath({
+        path,
+        local: local.state,
+        remote: remote.state,
+        hasBaseline,
+        localFingerprint: local.fp,
+        remoteFingerprint: remote.fp,
+      });
+
+      // A fresh device must not resurrect a file the remote deleted.
+      if (
+        item.action === "upload" &&
+        !hasBaseline &&
+        localSet.has(path) &&
+        remote.state === "R0" &&
+        tombstones.has(path)
+      ) {
+        item = { path, action: "conflict", reason: "Remote deletion recorded", conflictMode: "local-only" };
+      }
+      plans.push(item);
+    }
+
+    const byAction = (action: SyncAction) => plans.filter((p) => p.action === action);
+
+    // Adopt unchanged-but-identical content without transferring.
+    for (const item of byAction("adopt")) {
+      const ri = remoteInfo.get(item.path)!;
+      this.recordBase(item.path, {
+        fp: ri.fp ?? this.journal.files[item.path]?.fp ?? "",
+        etag: ri.etag ?? "",
+        size: ri.size ?? 0,
+        mtime: (await adapter.stat(item.path))?.mtime ?? 0,
+      });
+    }
+    for (const item of byAction("forget")) delete this.journal.files[item.path];
+
+    // Downloads.
+    for (const item of byAction("download")) {
+      const obj = remoteMap.get(item.path)!;
+      const dl = await this.downloadObject(item.path, obj.key, obj.size);
+      this.recordBase(item.path, {
+        fp: dl.fp,
+        etag: dl.etag,
+        size: dl.size,
+        mtime: (await adapter.stat(item.path))?.mtime ?? 0,
+      });
+    }
+
+    // Uploads.
+    const conflicts: ConflictFile[] = [];
+    for (const item of byAction("upload")) {
+      const outcome = await this.upload(item.path);
+      if (outcome === "skipped") {
+        note([item.path]);
+      } else if (outcome === "conflict") {
+        const record: ConflictRecord = {
+          path: item.path,
+          mode: "both",
+          localFp: localInfo.get(item.path)?.fp,
+          remoteEtag: remoteMap.get(item.path)?.etag,
+          remoteKey: joinPrefix(config.prefix, item.path),
+          detectedAt: this.now(),
+        };
+        this.journal.conflicts[item.path] = record;
+        conflicts.push({
+          path: item.path,
+          mode: "both",
+          ours: await this.readLocalText(item.path),
+          theirs: await this.readRemoteText(record.remoteKey),
+        });
+      }
+    }
+
+    // Local and remote deletions.
+    for (const item of byAction("delete-local")) {
+      await adapter.remove(item.path).catch(() => undefined);
+      delete this.journal.files[item.path];
+    }
+    for (const item of byAction("delete-remote")) {
+      await client.delete(joinPrefix(config.prefix, item.path)).catch(() => undefined);
+      await writeTombstone(client, config.prefix, {
+        path: item.path,
+        deletedAt: this.now(),
+        device: deviceId,
+      });
+      delete this.journal.files[item.path];
+    }
+
+    // Conflicts.
+    for (const item of byAction("conflict")) {
+      const mode = item.conflictMode ?? "both";
+      const record: ConflictRecord = {
+        path: item.path,
+        mode,
+        localFp: localInfo.get(item.path)?.fp,
+        remoteFp: remoteInfo.get(item.path)?.fp,
+        remoteEtag: remoteInfo.get(item.path)?.etag,
+        remoteKey: joinPrefix(config.prefix, item.path),
+        detectedAt: this.now(),
+      };
+      this.journal.conflicts[item.path] = record;
+      conflicts.push({
+        path: item.path,
+        mode,
+        ours: mode === "remote-only" ? "" : await this.readLocalText(item.path),
+        theirs: mode === "local-only" ? "" : await this.readRemoteText(record.remoteKey),
+      });
+    }
+
+    await this.deps.journal.save(this.journal);
+    return { success: conflicts.length === 0, conflicts, skipped };
+  }
+
+  // ── Classification ───────────────────────────────────────────────────────
+
+  private async classifyLocal(
+    path: string,
+    localSet: Set<string>
+  ): Promise<{ state: LocalState; fp?: string }> {
+    if (!localSet.has(path)) return { state: "L0" };
+    const base = this.journal.files[path];
+    if (!base) {
+      const f = await this.safeFingerprint(path);
+      return { state: "L+", fp: f?.fp };
+    }
+    const stat = await this.deps.adapter.stat(path);
+    if (stat && stat.size === base.size && stat.mtime === base.mtime) {
+      return { state: "L=", fp: base.fp };
+    }
+    const f = await this.safeFingerprint(path);
+    if (!f) return { state: "LΔ" };
+    return { state: f.fp === base.fp ? "L=" : "LΔ", fp: f.fp };
+  }
+
+  private async classifyRemote(
+    path: string,
+    remoteMap: Map<string, RemoteObject>
+  ): Promise<{ state: RemoteState; fp?: string; etag?: string; size?: number }> {
+    const obj = remoteMap.get(path);
+    if (!obj) return { state: "R0" };
+    const base = this.journal.files[path];
+    if (!base) return { state: "R+", etag: obj.etag, size: obj.size };
+    if (obj.etag === base.etag && obj.size === base.size) {
+      return { state: "R=", fp: base.fp, etag: obj.etag, size: obj.size };
+    }
+    const head = await this.deps.client.head(obj.key).catch(() => null);
+    if (head && head.meta.fingerprint === base.fp) {
+      return { state: "R=", fp: base.fp, etag: head.etag, size: head.size };
+    }
+    return { state: "RΔ", fp: head?.meta.fingerprint, etag: obj.etag, size: obj.size };
+  }
+
+  // ── Transfers ────────────────────────────────────────────────────────────
+
+  private async upload(path: string): Promise<"done" | "conflict" | "skipped"> {
+    const { adapter, client, config, deviceId, maxUploadBytes } = this.deps;
+    const stat = await adapter.stat(path);
+    if (!stat || stat.size > maxUploadBytes) return "skipped";
+
+    const fingerprint = await fingerprintFile(adapter, path);
+    const bytes = new Uint8Array(await adapter.readBinary(path));
+    const key = joinPrefix(config.prefix, path);
+    const meta: Record<string, string> = {
+      [META_KEYS.schema]: META_SCHEMA,
+      [META_KEYS.fingerprint]: fingerprint.fp,
+      [META_KEYS.mtime]: String(fingerprint.mtime),
+      [META_KEYS.device]: deviceId,
+    };
+
+    for (let attempt = 0; ; attempt += 1) {
+      const base = this.journal.files[path];
+      try {
+        const { etag } = await client.put(key, bytes, {
+          meta,
+          ...(base ? { ifMatch: base.etag } : { ifNoneMatch: "*" }),
+        });
+        this.recordBase(path, { fp: fingerprint.fp, etag, size: fingerprint.size, mtime: fingerprint.mtime });
+        return "done";
+      } catch (err) {
+        if (!isPreconditionFailed(err) || attempt >= MAX_PUSH_ATTEMPTS) throw err;
+        const head = await client.head(key).catch(() => null);
+        if (head && head.meta.fingerprint === fingerprint.fp) {
+          this.recordBase(path, { fp: fingerprint.fp, etag: head.etag, size: fingerprint.size, mtime: fingerprint.mtime });
+          return "done";
+        }
+        if (!head) continue; // the object vanished; retry
+        return "conflict"; // another device wrote different content
+      }
+    }
+  }
+
+  private async downloadObject(
+    path: string,
+    key: string,
+    size: number
+  ): Promise<{ fp: string; size: number; etag: string }> {
+    const { adapter, client } = this.deps;
+    if (size >= RANGE_THRESHOLD) {
+      let first = true;
+      for (let start = 0; start < size; start += RANGE_SIZE) {
+        const end = Math.min(start + RANGE_SIZE, size) - 1;
+        const { bytes } = await client.getBytes(key, { start, end });
+        if (first) {
+          await adapter.writeBinary(path, toArrayBuffer(bytes));
+          first = false;
+        } else {
+          await adapter.appendBinary(path, toArrayBuffer(bytes));
+        }
+      }
+      const fingerprint = await fingerprintFile(adapter, path);
+      const head = await client.head(key).catch(() => null);
+      return { fp: fingerprint.fp, size: fingerprint.size, etag: head?.etag ?? "" };
+    }
+    const { bytes, etag } = await client.getBytes(key);
+    await adapter.writeBinary(path, toArrayBuffer(bytes));
+    return { fp: await sha256Hex(bytes), size: bytes.byteLength, etag };
+  }
+
+  // ── Conflict resolution ──────────────────────────────────────────────────
+
+  async resolveConflict(path: string, resolution: ConflictResolution): Promise<number> {
+    const journal = await this.deps.journal.load();
+    if (!journal || !journal.conflicts[path]) return journal ? Object.keys(journal.conflicts).length : 0;
+    this.journal = journal;
+
+    const { adapter, client, config, deviceId } = this.deps;
+    const key = joinPrefix(config.prefix, path);
+    const localExists = await adapter.exists(path);
+    const head = await client.head(key).catch(() => null);
+
+    const keepBoth = resolution.kind === "keep-both" && Boolean(head) && localExists;
+    const chooseRemote =
+      resolution.kind === "remote" || (resolution.kind === "keep-both" && Boolean(head));
+
+    if (keepBoth) {
+      const date = new Date(this.now()).toISOString().slice(0, 10);
+      const copy = conflictCopyName(path, deviceId, date);
+      await adapter.rename(path, copy);
+      const dl = await this.downloadObject(path, key, head!.size);
+      this.recordBase(path, {
+        fp: dl.fp,
+        etag: head!.etag,
+        size: dl.size,
+        mtime: (await adapter.stat(path))?.mtime ?? 0,
+      });
+    } else if (chooseRemote) {
+      if (head) {
+        const dl = await this.downloadObject(path, key, head.size);
+        this.recordBase(path, {
+          fp: dl.fp,
+          etag: head.etag,
+          size: dl.size,
+          mtime: (await adapter.stat(path))?.mtime ?? 0,
+        });
+      } else {
+        if (localExists) await adapter.remove(path).catch(() => undefined);
+        delete journal.files[path];
+      }
+    } else if (localExists) {
+      await this.upload(path);
+    } else {
+      await client.delete(key).catch(() => undefined);
+      await writeTombstone(client, config.prefix, { path, deletedAt: this.now(), device: deviceId });
+      delete journal.files[path];
+    }
+
+    delete journal.conflicts[path];
+    await this.deps.journal.save(journal);
+    return Object.keys(journal.conflicts).length;
+  }
+
+  // ── Helpers ──────────────────────────────────────────────────────────────
+
+  private recordBase(path: string, info: { fp: string; etag: string; size: number; mtime: number }): void {
+    this.journal.files[path] = { ...info, device: this.deps.deviceId, syncedAt: this.now() };
+  }
+
+  private async describeConflicts(): Promise<ConflictFile[]> {
+    const out: ConflictFile[] = [];
+    for (const record of Object.values(this.journal.conflicts)) {
+      out.push({
+        path: record.path,
+        mode: record.mode,
+        ours: record.mode === "remote-only" ? "" : await this.readLocalText(record.path),
+        theirs: record.mode === "local-only" ? "" : await this.readRemoteText(record.remoteKey),
+      });
+    }
+    return out;
+  }
+
+  private async safeFingerprint(path: string) {
+    try {
+      return await fingerprintFile(this.deps.adapter, path);
+    } catch {
+      return null;
+    }
+  }
+
+  private async readLocalText(path: string): Promise<string> {
+    try {
+      return decodeText(new Uint8Array(await this.deps.adapter.readBinary(path)));
+    } catch {
+      return "";
+    }
+  }
+
+  private async readRemoteText(key: string): Promise<string> {
+    try {
+      const { bytes } = await this.deps.client.getBytes(key);
+      return decodeText(bytes);
+    } catch {
+      return "";
+    }
+  }
+
+  private async listLocal(): Promise<string[]> {
+    const out: string[] = [];
+    const walk = async (dir: string): Promise<void> => {
+      const listing = await this.deps.adapter.list(dir).catch(() => null);
+      if (!listing) return;
+      for (const file of listing.files) out.push(file);
+      for (const folder of listing.folders) await walk(folder);
+    };
+    await walk("");
+    return out;
+  }
+}

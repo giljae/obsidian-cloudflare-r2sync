@@ -1,0 +1,211 @@
+import { describe, it, expect } from "vitest";
+import { SyncEngine, type EngineDeps } from "../../src/sync/engine";
+import { JournalStore } from "../../src/sync/journal";
+import { readTombstones, writeTombstone } from "../../src/sync/tombstones";
+import { defaultExcludePatterns } from "../../src/util/exclude";
+import { sha256Hex } from "../../src/crypto/hash";
+import { R2Client } from "../../src/r2/client";
+import type { R2Config } from "../../src/types";
+import { MemoryAdapter } from "../helpers/memory-adapter";
+import { FakeR2 } from "../helpers/fake-r2";
+
+const JOURNAL_PATH = ".obsidian/plugins/cloudflare-r2-sync/journal.json";
+
+function makeEngine(adapter: MemoryAdapter, r2: FakeR2, overrides: Partial<EngineDeps> = {}) {
+  const config: R2Config = {
+    accountId: "a", bucket: "b", prefix: "vault",
+    accessKeyId: "AK", secretAccessKey: "SK", region: "auto", endpoint: "", pathStyle: false,
+  };
+  const skipped: string[] = [];
+  const journal = new JournalStore(adapter, JOURNAL_PATH);
+  const engine = new SyncEngine({
+    adapter,
+    client: r2 as unknown as R2Client,
+    journal,
+    config,
+    deviceId: "dev",
+    excludePatterns: defaultExcludePatterns(".obsidian", false),
+    maxUploadBytes: 256 * 1024 * 1024,
+    now: () => 1000,
+    onSkip: (paths) => skipped.push(...paths),
+    ...overrides,
+  });
+  return { engine, skipped, journal, config };
+}
+
+describe("SyncEngine", () => {
+  it("first sync uploads a local-only file and records a journal entry", async () => {
+    const a = new MemoryAdapter();
+    await a.write("notes/a.md", "hello");
+    const r2 = new FakeR2();
+    const { engine, journal } = makeEngine(a, r2);
+    const res = await engine.sync([]);
+    expect(res.success).toBe(true);
+    expect(r2.objects.has("vault/notes/a.md")).toBe(true);
+    const saved = await journal.load();
+    expect(saved!.files["notes/a.md"].etag).toBe(r2.get("vault/notes/a.md")!.etag);
+    expect(saved!.files["notes/a.md"].fp).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  it("downloads a remote-only object", async () => {
+    const a = new MemoryAdapter();
+    const r2 = new FakeR2();
+    r2.seed("vault/b.md", "remote");
+    const { engine } = makeEngine(a, r2);
+    await engine.sync([]);
+    expect(await a.read("b.md")).toBe("remote");
+  });
+
+  it("uploads a local edit and downloads a remote edit", async () => {
+    const a = new MemoryAdapter();
+    await a.write("a.md", "v1");
+    const r2 = new FakeR2();
+    const { engine } = makeEngine(a, r2);
+    await engine.sync([]);
+    await a.write("a.md", "v2");
+    await engine.sync([]);
+    expect(new TextDecoder().decode(r2.get("vault/a.md")!.bytes)).toBe("v2");
+    r2.seed("vault/a.md", "v3");
+    await engine.sync([]);
+    expect(await a.read("a.md")).toBe("v3");
+  });
+
+  it("conflicts when both sides changed", async () => {
+    const a = new MemoryAdapter();
+    await a.write("a.md", "base");
+    const r2 = new FakeR2();
+    const { engine } = makeEngine(a, r2);
+    await engine.sync([]);
+    await a.write("a.md", "local-change");
+    r2.seed("vault/a.md", "remote-change");
+    const res = await engine.sync([]);
+    expect(res.conflicts).toHaveLength(1);
+    expect(res.conflicts[0]).toMatchObject({ path: "a.md", mode: "both", ours: "local-change", theirs: "remote-change" });
+    expect(await a.read("a.md")).toBe("local-change");
+    expect(new TextDecoder().decode(r2.get("vault/a.md")!.bytes)).toBe("remote-change");
+  });
+
+  it("conflicts a local edit against a remote deletion", async () => {
+    const a = new MemoryAdapter();
+    await a.write("a.md", "base");
+    const r2 = new FakeR2();
+    const { engine } = makeEngine(a, r2);
+    await engine.sync([]);
+    await a.write("a.md", "edited");
+    r2.objects.delete("vault/a.md");
+    const res = await engine.sync([]);
+    expect(res.conflicts[0]).toMatchObject({ path: "a.md", mode: "local-only", ours: "edited", theirs: "" });
+  });
+
+  it("conflicts a remote edit against a local deletion", async () => {
+    const a = new MemoryAdapter();
+    await a.write("a.md", "base");
+    const r2 = new FakeR2();
+    const { engine } = makeEngine(a, r2);
+    await engine.sync([]);
+    await a.remove("a.md");
+    r2.seed("vault/a.md", "remote-edit");
+    const res = await engine.sync([]);
+    expect(res.conflicts[0]).toMatchObject({ path: "a.md", mode: "remote-only", ours: "", theirs: "remote-edit" });
+  });
+
+  it("deletes the remote object and writes a tombstone when a file is deleted locally", async () => {
+    const a = new MemoryAdapter();
+    await a.write("a.md", "base");
+    const r2 = new FakeR2();
+    const { engine } = makeEngine(a, r2);
+    await engine.sync([]);
+    await a.remove("a.md");
+    await engine.sync([]);
+    expect(r2.objects.has("vault/a.md")).toBe(false);
+    expect((await readTombstones(r2, "vault")).has("a.md")).toBe(true);
+  });
+
+  it("round-trips binary content byte-for-byte", async () => {
+    const a = new MemoryAdapter();
+    const r2 = new FakeR2();
+    const bytes = new Uint8Array([0x89, 0x50, 0x00, 0xff, 0x10]);
+    r2.seed("vault/pic.png", bytes);
+    const { engine } = makeEngine(a, r2);
+    await engine.sync([]);
+    expect([...new Uint8Array(await a.readBinary("pic.png"))]).toEqual([...bytes]);
+  });
+
+  it("skips a case-only collision and never uploads it", async () => {
+    const a = new MemoryAdapter();
+    await a.write("Note.md", "a");
+    await a.write("note.md", "b");
+    const r2 = new FakeR2();
+    const { engine, skipped } = makeEngine(a, r2);
+    await engine.sync([]);
+    expect(skipped.sort()).toEqual(["Note.md", "note.md"]);
+    expect([...r2.objects.keys()]).toEqual([]);
+  });
+
+  it("re-plans an upload that loses a race (412) and adopts the winner", async () => {
+    const a = new MemoryAdapter();
+    await a.write("a.md", "same");
+    const r2 = new FakeR2();
+    const key = "vault/a.md";
+    const fp = await sha256Hex(new TextEncoder().encode("same"));
+    r2.failPutOnce.add(key);
+    r2.headOverride = (k) =>
+      k === key ? { etag: "race-etag", size: 4, lastModified: 0, meta: { fingerprint: fp } } : undefined;
+    const { engine, journal } = makeEngine(a, r2);
+    const res = await engine.sync([]);
+    expect(res.success).toBe(true);
+    expect(res.conflicts).toHaveLength(0);
+    expect(r2.objects.has(key)).toBe(false);
+    expect((await journal.load())!.files["a.md"].etag).toBe("race-etag");
+  });
+
+  it("treats a moved ETag with no r2sync-fp metadata as a remote change", async () => {
+    const a = new MemoryAdapter();
+    await a.write("a.md", "base");
+    const r2 = new FakeR2();
+    const { engine } = makeEngine(a, r2);
+    await engine.sync([]);
+    r2.seed("vault/a.md", "changed");
+    await engine.sync([]);
+    expect(await a.read("a.md")).toBe("changed");
+  });
+
+  it("skips a file larger than maxUploadBytes and reports it", async () => {
+    const a = new MemoryAdapter();
+    await a.write("big.bin", "0123456789");
+    const r2 = new FakeR2();
+    const { engine, skipped } = makeEngine(a, r2, { maxUploadBytes: 4 });
+    const res = await engine.sync([]);
+    expect(res.success).toBe(true);
+    expect(skipped).toContain("big.bin");
+    expect(r2.objects.has("vault/big.bin")).toBe(false);
+  });
+
+  it("asks instead of resurrecting when a fresh device has a remotely-deleted file", async () => {
+    const a = new MemoryAdapter();
+    await a.write("a.md", "local");
+    const r2 = new FakeR2();
+    await writeTombstone(r2, "vault", { path: "a.md", deletedAt: 1, device: "other" });
+    const { engine } = makeEngine(a, r2);
+    const res = await engine.sync([]);
+    expect(res.conflicts[0]).toMatchObject({ path: "a.md", mode: "local-only" });
+    expect(r2.objects.has("vault/a.md")).toBe(false);
+  });
+
+  it("resolves a conflict by keeping both copies", async () => {
+    const a = new MemoryAdapter();
+    await a.write("a.md", "base");
+    const r2 = new FakeR2();
+    const { engine } = makeEngine(a, r2);
+    await engine.sync([]);
+    await a.write("a.md", "local-change");
+    r2.seed("vault/a.md", "remote-change");
+    await engine.sync([]);
+    const remaining = await engine.resolveConflict("a.md", { kind: "keep-both" });
+    expect(remaining).toBe(0);
+    expect(await a.read("a.md")).toBe("remote-change");
+    const copy = (await a.list("")).files.find((f) => f.includes("conflict from"));
+    expect(copy).toBeDefined();
+    expect(await a.read(copy!)).toBe("local-change");
+  });
+});

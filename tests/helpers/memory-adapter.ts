@@ -113,5 +113,12 @@ export class MemoryAdapter implements DataAdapter {
   private put(path: string, data: ArrayBuffer): void {
     this.files.set(path, data);
     this.mtimes.set(path, this.clock++);
+    const parts = path.split("/");
+    parts.pop();
+    let acc = "";
+    for (const part of parts) {
+      acc = acc ? `${acc}/${part}` : part;
+      this.dirs.add(acc);
+    }
   }
 }
