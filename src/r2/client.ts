@@ -132,7 +132,7 @@ export class R2Client {
   private async sendWithRetry(req: HttpRequest): Promise<HttpResponse> {
     const attempts = this.retry.retryAttempts ?? RETRY_ATTEMPTS;
     const base = this.retry.retryBaseMs ?? RETRY_BASE_MS;
-    const sleep = this.retry.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+    const sleep = this.retry.sleep ?? ((ms: number) => new Promise<void>((r) => window.setTimeout(r, ms)));
     let lastError: unknown;
     for (let attempt = 0; attempt < attempts; attempt += 1) {
       try {

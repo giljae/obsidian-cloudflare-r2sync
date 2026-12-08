@@ -21,7 +21,7 @@ function toBufferSource(data: Uint8Array | string): ArrayBuffer {
 }
 
 export async function sha256Hex(data: Uint8Array | string): Promise<string> {
-  const subtle = globalThis.crypto?.subtle;
+  const subtle = window.crypto?.subtle;
   if (subtle) {
     const digest = await subtle.digest("SHA-256", toBufferSource(data));
     return toHex(new Uint8Array(digest));
@@ -31,7 +31,7 @@ export async function sha256Hex(data: Uint8Array | string): Promise<string> {
 }
 
 export async function hmacSha256(key: Uint8Array, data: string): Promise<Uint8Array> {
-  const subtle = globalThis.crypto?.subtle;
+  const subtle = window.crypto?.subtle;
   if (subtle) {
     const cryptoKey = await subtle.importKey(
       "raw",

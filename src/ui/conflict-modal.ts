@@ -137,7 +137,7 @@ export class ConflictModal extends Modal {
       button.addEventListener("click", () => void this.choose(option.choice));
     }
     const open = buttons.createEl("button", { text: "Open file" });
-    open.addEventListener("click", () => this.app.workspace.openLinkText(conflict.path, "", false));
+    open.addEventListener("click", () => void this.app.workspace.openLinkText(conflict.path, "", false));
 
     const remaining = this.conflicts.length - this.index;
     if (remaining > 1) {

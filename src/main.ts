@@ -64,7 +64,7 @@ export function engineSignature(settings: PluginSettings): string {
 }
 
 function newDeviceId(): string {
-  const uuid = globalThis.crypto?.randomUUID?.();
+  const uuid = window.crypto?.randomUUID?.();
   return uuid ?? `dev-${Math.random().toString(36).slice(2, 10)}`;
 }
 
@@ -431,16 +431,16 @@ export default class CloudflareR2SyncPlugin extends Plugin {
   /** Resolve with the value, or null after `ms` (so a hung call cannot stick). */
   private withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T | null> {
     return new Promise<T | null>((resolve) => {
-      const timer = setTimeout(() => {
+      const timer = window.setTimeout(() => {
         resolve(null);
       }, ms);
       promise.then(
         (value) => {
-          clearTimeout(timer);
+          window.clearTimeout(timer);
           resolve(value);
         },
         (err) => {
-          clearTimeout(timer);
+          window.clearTimeout(timer);
           resolve(null);
         }
       );
@@ -449,10 +449,11 @@ export default class CloudflareR2SyncPlugin extends Plugin {
 
   private async pullRemoteChanges(): Promise<void> {
     this.ensureEngine();
-    if (!this.engine || !this.syncQueue) return;
+    const engine = this.engine;
+    if (!engine || !this.syncQueue) return;
     this.setStatus("pulling");
     try {
-      const result = await this.syncQueue.runExclusive(() => this.engine!.pull());
+      const result = await this.syncQueue.runExclusive(() => engine.pull());
       if (result.conflicts.length > 0) {
         this.setStatus("conflict");
         this.showConflictModal(result.conflicts);

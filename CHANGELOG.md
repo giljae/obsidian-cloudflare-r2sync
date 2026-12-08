@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.4
+
+- Addressed Community directory review warnings: use `window` timers and
+  `window.crypto` for popout-window compatibility, plus small type cleanups.
+
 ## 0.2.3
 
 - Changed the plugin **id** to `cloudflare-vault-sync`. The Community directory
