@@ -72,15 +72,15 @@ Press **Test connection**. When it says `Connected to my-notes`, you are set.
 > The fields stay editable, so a typo never traps you — fix it and press **Test
 > connection** again.
 
-### 5. Your first sync
+### 5. Preview and sync
 
 Press **Sync now** (the ⟳ ribbon icon, the status bar, or the command palette).
 Before anything is written, you will see a preview:
 
-![First-sync preview](./docs/mockups/first-sync.svg)
+![Sync preview](./docs/mockups/first-sync.svg)
 
 <!-- Real screenshot slot (author):
-![First sync](./docs/screenshots/first-sync.png) -->
+![Sync preview](./docs/screenshots/first-sync.png) -->
 
 **Nothing is uploaded or downloaded until you press *Sync now*.** If some files
 changed on two devices, they are listed as **conflicts** and left untouched.

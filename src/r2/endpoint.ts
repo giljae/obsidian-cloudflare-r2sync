@@ -12,9 +12,17 @@ function endpointScheme(config: R2Config): string {
   return "https";
 }
 
+/** RFC 3986 percent-encoding, which AWS SigV4 requires (encodes !'()* too). */
+export function encodeRfc3986(value: string): string {
+  return encodeURIComponent(value).replace(
+    /[!'()*]/g,
+    (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`
+  );
+}
+
 /** URI-encode an object key, one path segment at a time (keeping `/`). */
 export function encodeKey(key: string): string {
-  return key.split("/").map(encodeURIComponent).join("/");
+  return key.split("/").map(encodeRfc3986).join("/");
 }
 
 /** Join a bucket prefix and a relative path without doubling slashes. */
@@ -52,7 +60,7 @@ export function canonicalPath(config: R2Config, key: string): string {
 export function canonicalQuery(params: Record<string, string>): string {
   return Object.keys(params)
     .sort()
-    .map((k) => `${encodeURIComponent(k)}=${encodeURIComponent(params[k])}`)
+    .map((k) => `${encodeRfc3986(k)}=${encodeRfc3986(params[k])}`)
     .join("&");
 }
 

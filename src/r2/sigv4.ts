@@ -1,5 +1,6 @@
 import { hmacSha256, sha256Hex, toHex } from "../crypto/hash";
 import { DEFAULT_SERVICE } from "../constants";
+import { encodeRfc3986 } from "./endpoint";
 
 export interface SignInput {
   method: string;
@@ -67,7 +68,7 @@ export async function signRequest(input: SignInput): Promise<Record<string, stri
   });
   const canonicalQuery = Object.keys(queryValues)
     .sort()
-    .map((k) => `${encodeURIComponent(k)}=${encodeURIComponent(queryValues[k])}`)
+    .map((k) => `${encodeRfc3986(k)}=${encodeRfc3986(queryValues[k])}`)
     .join("&");
 
   const canonicalRequest = [

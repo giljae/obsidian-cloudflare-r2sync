@@ -26,3 +26,10 @@ describe("endpoint", () => {
     expect(stripPrefix("vault", "vault")).toBeNull();
   });
 });
+
+describe("RFC 3986 encoding", () => {
+  it("percent-encodes the characters encodeURIComponent leaves out", () => {
+    expect(encodeKey("a'b(c)d!e*f.md")).toBe("a%27b%28c%29d%21e%2Af.md");
+    expect(encodeKey("Pasted image '스킬'.md")).toBe("Pasted%20image%20%27%EC%8A%A4%ED%82%AC%27.md");
+  });
+});

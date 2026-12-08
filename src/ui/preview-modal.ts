@@ -41,7 +41,7 @@ export class PreviewModal extends Modal {
   onOpen(): void {
     const { contentEl } = this;
     contentEl.empty();
-    contentEl.createEl("h3", { text: "First sync" });
+    contentEl.createEl("h3", { text: "Sync preview" });
     contentEl.createEl("p", { text: summarizePreview(this.preview) });
     if (this.preview.conflicts.length > 0) {
       contentEl.createEl("p", {
