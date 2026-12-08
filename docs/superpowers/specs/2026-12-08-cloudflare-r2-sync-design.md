@@ -160,10 +160,15 @@ hashes**, using mtime only as a hint. Three ways to build it were weighed:
   the LIST ETag/size fast path is ambiguous.
 - **Conflict copy naming:** `"<name> (conflict from <device> <YYYY-MM-DD>).<ext>"`,
   created by the **Keep both** action; local file keeps its path otherwise.
-- **Multipart** for objects ≥ 64 MiB (part size 16 MiB); single PUT below.
-  **Ranged download** (16 MiB ranges, appended) for objects ≥ 64 MiB. R2's
-  single-request upload limit is **5 GiB**; multipart reaches 4.995 TiB, and the
-  object limit is 5 TiB.
+- **Uploads:** a single `PutObject` within a configurable **maximum upload size**
+  (default 256 MiB); larger files are **skipped with a warning**. Obsidian's
+  `DataAdapter` can only read a whole file (`readBinary`) — there is no local
+  range read — so a device cannot stream a local file out, and buffering
+  gigabytes on mobile is not viable. R2's single-request limit is 5 GiB;
+  multipart is deferred (see §14).
+- **Downloads:** objects at or above a threshold (default 64 MiB) are fetched in
+  **16 MiB ranges** and appended with `DataAdapter.appendBinary` (Obsidian
+  ≥ 1.12.3), so a large download never holds the whole file in memory.
 - **Tombstones** under `<prefix>/.r2sync/tomb/<sha1(path)>.json`:
   `{path, deletedAt, device}`. Written when a sync deletes a remote object.
   Pruned when the path is re-uploaded and during a periodic maintenance pass
@@ -398,12 +403,16 @@ base entry's, the object is unchanged (`R=`). Otherwise `HeadObject` to read
 - **Missing bucket / wrong region** → typed message from `Test connection`.
 - **A path that cannot sync across platforms** → skipped with a warning, never
   aborts the run (reuse `path-safety`).
-- **Objects above 5 GiB** cannot use a single request (R2's single-part limit)
-  and **must** take the multipart path; the object ceiling is 5 TiB.
+- **Files above the configured maximum upload size** (default 256 MiB) are
+  **skipped with a warning** and never fail the run; the status returns to idle
+  and the paths are listed once, like the `path-safety` skips. This is a shared
+  platform limit (no local range read), not a bug.
 - **Empty vault / empty bucket** → the first run uploads / downloads normally.
-- **Hashing cost:** `crypto.subtle.digest` is one-shot, so large files are
-  hashed **incrementally** with `hash-wasm`'s streaming SHA-256 (bounded
-  memory); small files may use the one-shot path.
+- **Hashing cost:** local file content is read whole (`readBinary`), so a local
+  hash buffers the file; `crypto.subtle.digest` is one-shot, so the local hash
+  is one call over that buffer. Remote objects can be ranged, so a remote hash
+  streams with `hash-wasm`'s incremental SHA-256 when a full download is not
+  already happening.
 - **Prefix / bucket change** → the journal stores a **destination fingerprint**
   (`sha256(endpoint|bucket|prefix)`). On mismatch the plugin warns and starts a
   fresh base rather than cross-applying a stale one, so the first sync against a
@@ -448,7 +457,10 @@ The same rules the sibling plugin earned, re-applied on object storage:
 
 - Exact SigV4 header set and the pure-JS fallback wiring.
 - Exact journal file format/versioning and the destination fingerprint record.
-- Multipart part size and retry/backoff parameters.
+- Multipart upload (for files beyond the max upload size / resumable uploads) —
+  deferred; needs a local range-read that Obsidian does not expose today.
+- The default maximum upload size and the ranged-download threshold values.
+- Retry/backoff parameters.
 - Precise conflict-copy naming (date format, collision with an existing name).
 - Optional remote **lease lock** for bulk/first adoption (deferred; only if
   testing shows conditional writes are insufficient).
@@ -489,9 +501,11 @@ conflict principle, with the base kept **local** as `remotely-save` does.
   7. `412` race recovers via re-plan.
   8. `main.js` loads in Obsidian with no console errors.
 
-## 17. Open questions for the human
+## 17. Resolved with the human (2026-12-08)
 
-- None blocking. The following are assumptions the builder will proceed on
-  unless told otherwise: publish to the community plugin store (yes, mirroring
-  the sibling plugin); v1 excludes end-to-end encryption; one bucket+prefix per
-  vault.
+- **Publish to the community plugin store:** yes; README in English, release
+  workflow mirrors the sibling plugin.
+- **End-to-end encryption:** out of scope for v1.
+- One bucket + prefix per vault (multiple vaults share a bucket via prefix).
+
+No open questions remain.
