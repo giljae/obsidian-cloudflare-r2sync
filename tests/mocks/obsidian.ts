@@ -27,3 +27,26 @@ export class FakeElement {
 export async function requestUrl(): Promise<never> {
   throw new Error("requestUrl is not mocked");
 }
+
+(FakeElement.prototype as unknown as Record<string, unknown>).empty = function (): void {};
+(FakeElement.prototype as unknown as Record<string, unknown>).createEl = function (): FakeElement {
+  return new FakeElement();
+};
+(FakeElement.prototype as unknown as Record<string, unknown>).createDiv = function (): FakeElement {
+  return new FakeElement();
+};
+(FakeElement.prototype as unknown as Record<string, unknown>).addEventListener = function (): void {};
+
+export class Modal {
+  app: unknown;
+  contentEl = new FakeElement();
+  constructor(app: unknown) {
+    this.app = app;
+  }
+  open(): void {
+    (this as unknown as { onOpen?: () => void }).onOpen?.();
+  }
+  close(): void {
+    (this as unknown as { onClose?: () => void }).onClose?.();
+  }
+}
