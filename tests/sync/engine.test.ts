@@ -294,3 +294,30 @@ describe("SyncEngine — preview", () => {
     expect(new TextDecoder().decode(r2.get("vault/a.md")!.bytes)).toBe("remote");
   });
 });
+
+describe("SyncEngine — conflict detail", () => {
+  it("marks a binary conflict and does not decode it", async () => {
+    const a = new MemoryAdapter();
+    await a.writeBinary("a.bin", new Uint8Array([1, 0, 2]).buffer);
+    const r2 = new FakeR2();
+    const { engine } = makeEngine(a, r2);
+    await engine.sync([]);
+    await a.writeBinary("a.bin", new Uint8Array([3, 0, 4]).buffer);
+    r2.seed("vault/a.bin", new Uint8Array([5, 0, 6]));
+    const res = await engine.sync([]);
+    expect(res.conflicts[0].binary).toBe(true);
+    expect(res.conflicts[0].ours).toBe("");
+  });
+
+  it("does not mark an empty text file as binary", async () => {
+    const a = new MemoryAdapter();
+    await a.write("a.md", "x");
+    const r2 = new FakeR2();
+    const { engine } = makeEngine(a, r2);
+    await engine.sync([]);
+    await a.write("a.md", "");
+    r2.seed("vault/a.md", "y");
+    const res = await engine.sync([]);
+    expect(res.conflicts[0].binary).toBe(false);
+  });
+});

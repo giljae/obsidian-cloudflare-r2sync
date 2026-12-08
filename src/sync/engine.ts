@@ -66,11 +66,14 @@ function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
   return out;
 }
 
-/** Decode as text unless the bytes look binary (contain a NUL). */
-function decodeText(bytes: Uint8Array): string {
-  for (const byte of bytes) if (byte === 0) return "";
-  return new TextDecoder().decode(bytes);
+interface ConflictSide {
+  text: string;
+  size?: number;
+  mtime?: number;
+  binary: boolean;
 }
+
+const EMPTY_SIDE: ConflictSide = { text: "", binary: false };
 
 function unsafeReason(unsafe: UnsafePath): string {
   if (unsafe.kind === "non-nfc") return "filename is not NFC-normalised";
@@ -275,7 +278,7 @@ export class SyncEngine {
           detectedAt: this.now(),
         };
         this.journal.conflicts[item.path] = record;
-        conflicts.push(await this.buildConflict(item.path, "both", localInfo, remoteInfo));
+        conflicts.push(await this.buildConflict(item.path, "both"));
       }
       tick();
     }
@@ -310,7 +313,7 @@ export class SyncEngine {
         detectedAt: this.now(),
       };
       this.journal.conflicts[item.path] = record;
-      conflicts.push(await this.buildConflict(item.path, mode, localInfo, remoteInfo));
+      conflicts.push(await this.buildConflict(item.path, mode));
     }
 
     await this.deps.journal.save(this.journal);
@@ -347,7 +350,7 @@ export class SyncEngine {
     const conflicts: ConflictFile[] = [];
     for (const item of pick("conflict")) {
       conflicts.push(
-        await this.buildConflict(item.path, item.conflictMode ?? "both", c.localInfo, c.remoteInfo)
+        await this.buildConflict(item.path, item.conflictMode ?? "both")
       );
     }
 
@@ -361,19 +364,51 @@ export class SyncEngine {
     };
   }
 
-  private async buildConflict(
-    path: string,
-    mode: ConflictMode,
-    _localInfo: Map<string, { fp?: string }>,
-    _remoteInfo: Map<string, { fp?: string; etag?: string }>
-  ): Promise<ConflictFile> {
+  private async buildConflict(path: string, mode: ConflictMode): Promise<ConflictFile> {
     const remoteKey = joinPrefix(this.deps.config.prefix, path);
+    const ours = mode === "remote-only" ? EMPTY_SIDE : await this.readSide(path);
+    const theirs = mode === "local-only" ? EMPTY_SIDE : await this.readRemoteSide(remoteKey);
     return {
       path,
       mode,
-      ours: mode === "remote-only" ? "" : await this.readLocalText(path),
-      theirs: mode === "local-only" ? "" : await this.readRemoteText(remoteKey),
+      ours: ours.text,
+      theirs: theirs.text,
+      oursSize: ours.size,
+      theirsSize: theirs.size,
+      oursMtime: ours.mtime,
+      theirsMtime: theirs.mtime,
+      binary: ours.binary || theirs.binary,
     };
+  }
+
+  private async readSide(path: string): Promise<ConflictSide> {
+    try {
+      const bytes = new Uint8Array(await this.deps.adapter.readBinary(path));
+      const stat = await this.deps.adapter.stat(path);
+      const binary = bytes.includes(0);
+      return {
+        text: binary ? "" : new TextDecoder().decode(bytes),
+        size: stat?.size ?? bytes.byteLength,
+        mtime: stat?.mtime,
+        binary,
+      };
+    } catch {
+      return EMPTY_SIDE;
+    }
+  }
+
+  private async readRemoteSide(key: string): Promise<ConflictSide> {
+    try {
+      const { bytes } = await this.deps.client.getBytes(key);
+      const binary = bytes.includes(0);
+      return {
+        text: binary ? "" : new TextDecoder().decode(bytes),
+        size: bytes.byteLength,
+        binary,
+      };
+    } catch {
+      return EMPTY_SIDE;
+    }
   }
 
   // ── Classification ───────────────────────────────────────────────────────
@@ -543,12 +578,7 @@ export class SyncEngine {
   private async describeConflicts(): Promise<ConflictFile[]> {
     const out: ConflictFile[] = [];
     for (const record of Object.values(this.journal.conflicts)) {
-      out.push({
-        path: record.path,
-        mode: record.mode,
-        ours: record.mode === "remote-only" ? "" : await this.readLocalText(record.path),
-        theirs: record.mode === "local-only" ? "" : await this.readRemoteText(record.remoteKey),
-      });
+      out.push(await this.buildConflict(record.path, record.mode));
     }
     return out;
   }
@@ -558,23 +588,6 @@ export class SyncEngine {
       return await fingerprintFile(this.deps.adapter, path);
     } catch {
       return null;
-    }
-  }
-
-  private async readLocalText(path: string): Promise<string> {
-    try {
-      return decodeText(new Uint8Array(await this.deps.adapter.readBinary(path)));
-    } catch {
-      return "";
-    }
-  }
-
-  private async readRemoteText(key: string): Promise<string> {
-    try {
-      const { bytes } = await this.deps.client.getBytes(key);
-      return decodeText(bytes);
-    } catch {
-      return "";
     }
   }
 
