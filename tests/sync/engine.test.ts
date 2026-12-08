@@ -351,3 +351,14 @@ describe("SyncEngine — adopt identical files without a base", () => {
     expect((await journal.load())!.files["a.md"].fp).toBe(fp);
   });
 });
+
+describe("SyncEngine — head minimisation", () => {
+  it("does not HEAD a remote-only object (nothing local to compare)", async () => {
+    const a = new MemoryAdapter();
+    const r2 = new FakeR2();
+    r2.seed("vault/only-remote.md", "r");
+    const { engine } = makeEngine(a, r2);
+    await engine.preview();
+    expect(r2.headCalls).toBe(0);
+  });
+});

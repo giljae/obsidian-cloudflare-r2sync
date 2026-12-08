@@ -36,6 +36,7 @@ export class FakeR2 {
   headOverride?: (key: string) => HeadSnapshot | undefined;
   /** Keys whose next conditional PUT fails with a 412. */
   failPutOnce = new Set<string>();
+  headCalls = 0;
   private clock = 1;
 
   seed(key: string, data: string | Uint8Array, meta?: Record<string, string>): StoredObject {
@@ -66,6 +67,7 @@ export class FakeR2 {
   }
 
   async head(key: string): Promise<HeadSnapshot> {
+    this.headCalls += 1;
     const override = this.headOverride?.(key);
     if (override) return override;
     const o = this.objects.get(key);

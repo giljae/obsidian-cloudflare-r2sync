@@ -375,7 +375,10 @@ export default class CloudflareR2SyncPlugin extends Plugin {
     if (!this.syncQueue || !this.engine) {
       return { success: false, conflicts: [], skipped: [], error: "not connected" };
     }
+    // Feedback while the (possibly slow) first classification runs.
+    this.setStatus("pulling", "Checking…");
     if (!(await this.confirmFirstSync())) {
+      this.setStatus("idle");
       return { success: false, conflicts: [], skipped: [], error: "cancelled" };
     }
     for (const path of this.syncableFiles()) this.syncQueue.enqueue(path);

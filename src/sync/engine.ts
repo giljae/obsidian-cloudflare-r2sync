@@ -167,7 +167,7 @@ export class SyncEngine {
     const plans: SyncPlanItem[] = [];
     for (const path of paths) {
       const local = await this.classifyLocal(path, localSet);
-      const remote = await this.classifyRemote(path, remoteMap);
+      const remote = await this.classifyRemote(path, remoteMap, localSet);
       localInfo.set(path, local);
       remoteInfo.set(path, remote);
 
@@ -438,17 +438,20 @@ export class SyncEngine {
 
   private async classifyRemote(
     path: string,
-    remoteMap: Map<string, RemoteObject>
+    remoteMap: Map<string, RemoteObject>,
+    localSet: Set<string>
   ): Promise<{ state: RemoteState; fp?: string; etag?: string; size?: number }> {
     const obj = remoteMap.get(path);
     if (!obj) return { state: "R0" };
     const base = this.journal.files[path];
     if (!base) {
       // Without a base the only way to tell identical content apart is the
-      // fingerprint the uploader stored on the object; read it rather than
-      // flagging every shared file as a conflict.
-      const head = await this.deps.client.head(obj.key).catch(() => null);
-      return { state: "R+", fp: head?.meta.fingerprint, etag: obj.etag, size: obj.size };
+      // fingerprint the uploader stored on the object. Only a path that also
+      // exists locally needs the comparison (a remote-only file is downloaded).
+      const fp = localSet.has(path)
+        ? (await this.deps.client.head(obj.key).catch(() => null))?.meta.fingerprint
+        : undefined;
+      return { state: "R+", fp, etag: obj.etag, size: obj.size };
     }
     if (obj.etag === base.etag && obj.size === base.size) {
       return { state: "R=", fp: base.fp, etag: obj.etag, size: obj.size };
