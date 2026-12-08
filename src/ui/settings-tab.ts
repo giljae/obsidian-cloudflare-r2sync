@@ -13,6 +13,7 @@ export interface SettingsTabHost {
   testConnection?(): void;
   disconnect?(): void;
   triggerManualSync?(): void;
+  openSetupGuide?(): void;
 }
 
 export function connectionStatusLabel(settings: PluginSettings): string {
@@ -21,6 +22,15 @@ export function connectionStatusLabel(settings: PluginSettings): string {
   }
   const prefix = settings.prefix ? ` (prefix ${settings.prefix})` : "";
   return `${settings.bucket} @ ${settings.accountId}${prefix}`;
+}
+
+/** True when a base already exists for a different bucket/prefix. */
+export function destinationChangedHint(
+  _settings: PluginSettings,
+  journalDestination: string | null,
+  fingerprint: string
+): boolean {
+  return journalDestination !== null && journalDestination !== fingerprint;
 }
 
 export class CloudflareR2SyncSettingsTab extends PluginSettingTab {
@@ -37,88 +47,72 @@ export class CloudflareR2SyncSettingsTab extends PluginSettingTab {
 
   getSettingDefinitions(): SettingDefinitionItem[] {
     const s = this.settings;
-    const connected =
-      Boolean(s.accountId) && Boolean(s.bucket) && Boolean(s.accessKeyId) && Boolean(s.secretAccessKey);
 
-    const account: SettingDefinitionItem[] = connected
-      ? [
-          { name: "Connected", desc: connectionStatusLabel(s) },
-          {
-            name: "Test connection",
-            desc: "Confirm this device can list the bucket.",
-            render: (setting) => {
-              setting.addButton((button) =>
-                button.setButtonText("Test connection").onClick(() => this.host.testConnection?.())
-              );
-            },
-          },
-          {
-            name: "Disconnect",
-            desc: "Forget the credentials on this device and stop syncing.",
-            render: (setting) => {
-              setting.addButton((button) =>
-                button
-                  .setButtonText("Disconnect")
-                  .setDestructive()
-                  .onClick(() => this.host.disconnect?.())
-              );
-            },
-          },
-        ]
-      : [
-          {
-            name: "Account ID",
-            desc: "Cloudflare account id; the endpoint is <account>.r2.cloudflarestorage.com.",
-            control: { type: "text", key: "accountId", placeholder: "e.g. 1a2b3c…" },
-          },
-          {
-            name: "Bucket",
-            desc: "The R2 bucket that holds this vault.",
-            control: { type: "text", key: "bucket" },
-          },
-          {
-            name: "Prefix",
-            desc: "Folder inside the bucket reserved for this vault. Defaults to the vault name.",
-            control: { type: "text", key: "prefix" },
-          },
-          {
-            name: "Access Key ID",
-            desc: "From an R2 API token with Object Read & Write.",
-            control: { type: "text", key: "accessKeyId" },
-          },
-          {
-            name: "Secret Access Key",
-            desc: "Stored only on this device; never uploaded.",
-            control: { type: "secret", key: "secretAccessKey" },
-          },
-          {
-            name: "Region",
-            desc: 'Use "auto" for R2.',
-            control: { type: "text", key: "region" },
-          },
-          {
-            name: "Endpoint override (advanced)",
-            desc: "For other S3-compatible servers; leave empty for R2.",
-            control: { type: "text", key: "endpoint" },
-          },
-          {
-            name: "Path-style access (advanced)",
-            desc: "Required by some S3-compatible servers such as MinIO.",
-            control: { type: "toggle", key: "pathStyle" },
-          },
-          {
-            name: "Test connection",
-            desc: "Confirm this device can reach the bucket before syncing.",
-            render: (setting) => {
-              setting.addButton((button) =>
-                button.setButtonText("Test connection").onClick(() => this.host.testConnection?.())
-              );
-            },
-          },
-        ];
+    const connection: SettingDefinitionItem = {
+      name: "Connection",
+      desc: connectionStatusLabel(s),
+      render: (setting) => {
+        setting.addButton((button) =>
+          button.setButtonText("Test connection").onClick(() => this.host.testConnection?.())
+        );
+        setting.addButton((button) =>
+          button.setButtonText("Setup guide").onClick(() => this.host.openSetupGuide?.())
+        );
+        setting.addButton((button) =>
+          button
+            .setButtonText("Disconnect")
+            .setDestructive()
+            .onClick(() => this.host.disconnect?.())
+        );
+      },
+    };
+
+    const fields: SettingDefinitionItem[] = [
+      {
+        name: "Account ID",
+        desc: "Cloudflare account id; the endpoint is <account>.r2.cloudflarestorage.com.",
+        control: { type: "text", key: "accountId", placeholder: "e.g. 1a2b3c…" },
+      },
+      {
+        name: "Bucket",
+        desc: "The R2 bucket that holds this vault.",
+        control: { type: "text", key: "bucket" },
+      },
+      {
+        name: "Prefix",
+        desc: "Folder inside the bucket reserved for this vault. Defaults to the vault name.",
+        control: { type: "text", key: "prefix" },
+      },
+      {
+        name: "Access Key ID",
+        desc: "From an R2 API token with Object Read & Write.",
+        control: { type: "text", key: "accessKeyId" },
+      },
+      {
+        name: "Secret Access Key",
+        desc: "Stored only on this device; never uploaded.",
+        control: { type: "secret", key: "secretAccessKey" },
+      },
+      {
+        name: "Region",
+        desc: 'Use "auto" for R2.',
+        control: { type: "text", key: "region" },
+      },
+      {
+        name: "Endpoint override (advanced)",
+        desc: "For other S3-compatible servers; leave empty for R2.",
+        control: { type: "text", key: "endpoint" },
+      },
+      {
+        name: "Path-style access (advanced)",
+        desc: "Required by some S3-compatible servers such as MinIO.",
+        control: { type: "toggle", key: "pathStyle" },
+      },
+    ];
 
     return [
-      ...account,
+      connection,
+      ...fields,
       {
         type: "group",
         heading: "Sync schedule",
