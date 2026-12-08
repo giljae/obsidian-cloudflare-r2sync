@@ -18,6 +18,7 @@ import { PreviewModal } from "./ui/preview-modal";
 import { StatusModal } from "./ui/status-modal";
 import { defaultExcludePatterns, isExcluded } from "./util/exclude";
 import { vaultNameToPrefix } from "./util/vault-name";
+import { InFlight } from "./util/in-flight";
 
 export function connectionReady(settings: PluginSettings): boolean {
   return Boolean(
@@ -81,6 +82,7 @@ export default class CloudflareR2SyncPlugin extends Plugin {
   private lastSkipped: SkipInfo[] = [];
   private bootedSignature = "";
   private ready = false;
+  private readonly manualRun = new InFlight<SyncResult>();
   private lastSyncResult: SyncResult = { success: true, conflicts: [], skipped: [] };
 
   async onload(): Promise<void> {
@@ -365,7 +367,11 @@ export default class CloudflareR2SyncPlugin extends Plugin {
     this.syncQueue.enqueue(path);
   }
 
-  private async runFullSync(): Promise<SyncResult> {
+  private runFullSync(): Promise<SyncResult> {
+    return this.manualRun.run(() => this.runFullSyncInner());
+  }
+
+  private async runFullSyncInner(): Promise<SyncResult> {
     if (!this.syncQueue || !this.engine) {
       return { success: false, conflicts: [], skipped: [], error: "not connected" };
     }
