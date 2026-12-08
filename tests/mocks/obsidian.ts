@@ -50,3 +50,18 @@ export class Modal {
     (this as unknown as { onClose?: () => void }).onClose?.();
   }
 }
+
+export class PluginSettingTab {
+  app: unknown;
+  plugin: unknown;
+  constructor(app: unknown, plugin: unknown) {
+    this.app = app;
+    this.plugin = plugin;
+  }
+  update(): void {}
+  display(): void {}
+}
+
+export class Notice {
+  constructor(public message?: string) {}
+}
