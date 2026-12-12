@@ -12,6 +12,7 @@ import type { R2Client } from "../r2/client";
 import { isPreconditionFailed } from "../r2/errors";
 import { joinPrefix, stripPrefix } from "../r2/endpoint";
 import { isExcluded } from "../util/exclude";
+import { ensureParentFolder } from "../util/folders";
 import { findUnsafePaths, type UnsafePath } from "../util/path-safety";
 import { fingerprintFile } from "./fingerprint";
 import { destinationFingerprint, emptyJournal, type JournalStore } from "./journal";
@@ -508,6 +509,8 @@ export class SyncEngine {
     size: number
   ): Promise<{ fp: string; size: number; etag: string }> {
     const { adapter, client } = this.deps;
+    // A fresh vault has no folders yet, and the adapter will not create them.
+    await ensureParentFolder(adapter, path);
     if (size >= RANGE_THRESHOLD) {
       let first = true;
       for (let start = 0; start < size; start += RANGE_SIZE) {

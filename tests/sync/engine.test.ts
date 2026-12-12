@@ -362,3 +362,44 @@ describe("SyncEngine — head minimisation", () => {
     expect(r2.headCalls).toBe(0);
   });
 });
+
+describe("SyncEngine — first sync into an empty vault", () => {
+  /** Writes fail with ENOENT unless the parent folder already exists, as with
+   * Obsidian's FileSystemAdapter. */
+  class StrictAdapter extends MemoryAdapter {
+    async writeBinary(path: string, data: ArrayBuffer): Promise<void> {
+      const slash = path.lastIndexOf("/");
+      const dir = slash >= 0 ? path.slice(0, slash) : "";
+      if (dir && !(await this.exists(dir))) {
+        throw new Error(`ENOENT: no such file or directory, open '${path}'`);
+      }
+      return super.writeBinary(path, data);
+    }
+  }
+
+  it("creates the folders a downloaded file needs", async () => {
+    const a = new StrictAdapter();
+    const r2 = new FakeR2();
+    r2.seed("vault/Attatchments/a.pdf", "pdf");
+    r2.seed("vault/notes/deep/b.md", "note");
+    r2.seed("vault/c.md", "root");
+    const { engine } = makeEngine(a, r2);
+
+    const res = await engine.sync([]);
+
+    expect(res.success).toBe(true);
+    expect(res.error).toBeUndefined();
+    expect(await a.read("Attatchments/a.pdf")).toBe("pdf");
+    expect(await a.read("notes/deep/b.md")).toBe("note");
+    expect(await a.read("c.md")).toBe("root");
+  });
+
+  it("previews without creating any folder", async () => {
+    const a = new StrictAdapter();
+    const r2 = new FakeR2();
+    r2.seed("vault/Attatchments/a.pdf", "pdf");
+    const { engine } = makeEngine(a, r2);
+    await engine.preview();
+    expect(await a.exists("Attatchments")).toBe(false);
+  });
+});
