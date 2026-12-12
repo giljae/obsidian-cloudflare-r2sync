@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.6
+
+- **Fixed the first sync into an empty vault failing with `ENOENT`.** Downloads
+  now create the folder a file needs before writing it. Obsidian's adapter does
+  not create parent folders, so a remote note in a subfolder (for example
+  `Attatchments/report.pdf`) aborted the sync on a device that did not have that
+  folder yet — an existing vault hid the bug because its folders already
+  existed.
+
 ## 0.2.5
 
 - Removed a redundant type assertion flagged by the Community directory review.

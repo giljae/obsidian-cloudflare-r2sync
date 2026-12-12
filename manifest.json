@@ -1,7 +1,7 @@
 {
   "id": "cloudflare-vault-sync",
   "name": "Cloudflare R2 Vault Sync",
-  "version": "0.2.5",
+  "version": "0.2.6",
   "minAppVersion": "1.13.0",
   "description": "Sync your vault across desktop and mobile through a private Cloudflare R2 bucket you choose.",
   "author": "Giljae Joo",
